@@ -8,18 +8,19 @@ import type { Shore } from './shore';
 
 const PI = Math.PI, WHITE = '#ffffff', H = 2.9;
 export type Ctx = CanvasRenderingContext2D;
-export const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!] as const; };
+/** `k` paints the same drawing with more pixels; coordinates stay the same. */
+export const canvas = (w: number, h: number, k = 1) => { const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = Math.round(w * k); c.height = Math.round(h * k); g.scale(c.width / w, c.height / h); return [c, g] as const; };
 export const tint = (c: string, k: number) => { const o = new THREE.Color(c); k > 0 ? o.lerp(new THREE.Color('#fff'), k) : o.lerp(new THREE.Color('#3a1f2c'), -k); return '#' + o.getHexString(); };
-export const texture = (c: HTMLCanvasElement, repeat?: [number, number]) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); } return t; };
+export const texture = (c: HTMLCanvasElement, repeat?: [number, number]) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); } return t; };
 let seed = 1; export const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; export const reseed = (n: number) => { seed = n; };
 
 /** Floor painting: pattern of the theme, kitchen zone, wear and baked shading along the walls. On sand only the boards of the kitchen are painted. */
 function floorCanvas(t: Theme, W: number, D: number) {
-  const deck = t.floor === 'sand', S = Math.min(64, Math.floor(2048 / W)), [c, g] = canvas(W * S, D * S); seed = 7; g.fillStyle = t.floorA; g.fillRect(0, 0, c.width, c.height);
+  const deck = t.floor === 'sand', S = 64, FW = W * S, FH = D * S, [c, g] = canvas(FW, FH, Math.max(.5, Math.min(1.75, 4096 / Math.max(FW, FH), Math.sqrt(6e6 / (FW * FH))))); seed = 7; g.fillStyle = t.floorA; g.fillRect(0, 0, FW, FH);
   const box = (x: number, y: number, w: number, h: number, col: string, r = 0) => { g.fillStyle = col; g.beginPath(); g.roundRect(x * S, y * S, w * S, h * S, r * S); g.fill(); };
   const jitter = (col: string, k = .05) => tint(col, (rnd() - .5) * k * 2);
   const zone = (kind: Theme['floor'], A: string, B: string, y0: number, y1: number) => {
-    g.save(); g.beginPath(); g.rect(0, y0 * S, c.width, (y1 - y0) * S); g.clip(); g.fillStyle = tint(B, -.16); g.fillRect(0, y0 * S, c.width, (y1 - y0) * S);
+    g.save(); g.beginPath(); g.rect(0, y0 * S, FW, (y1 - y0) * S); g.clip(); g.fillStyle = tint(B, -.16); g.fillRect(0, y0 * S, FW, (y1 - y0) * S);
     if (kind === 'check') for (let y = Math.floor(y0); y < y1; y++) for (let x = 0; x < W; x++) { const a = (x + y) & 1; box(x + .012, y + .012, .976, .976, jitter(a ? A : B, .035), .05); box(x + .07, y + .06, .86, .05, 'rgba(255,255,255,.28)', .03); }
     else if (kind === 'tile') for (let y = Math.floor(y0); y < y1; y++) for (let x = 0; x < W; x++) { box(x + .018, y + .018, .964, .964, jitter(rnd() < .3 ? B : A, .03), .06); box(x + .08, y + .07, .84, .045, 'rgba(255,255,255,.22)', .03); }
     else if (kind === 'wood') for (let y = Math.floor(y0 * 2); y < y1 * 2; y++) { let x = -rnd() * 3; while (x < W) { const w = 2.2 + rnd() * 1.6, col = jitter(rnd() < .5 ? A : B, .1); box(x + .01, y / 2 + .012, w - .02, .476, col, .02); g.strokeStyle = 'rgba(90,45,20,.10)'; g.lineWidth = 1.4; for (let i = 0; i < 3; i++) { const yy = (y / 2 + .1 + i * .14 + rnd() * .03) * S; g.beginPath(); g.moveTo((x + .1) * S, yy); g.bezierCurveTo((x + w * .3) * S, yy + 3, (x + w * .6) * S, yy - 3, (x + w - .1) * S, yy); g.stroke(); } box(x + .03, y / 2 + .03, w - .06, .035, 'rgba(255,255,255,.16)', .01); x += w; } }
@@ -31,10 +32,10 @@ function floorCanvas(t: Theme, W: number, D: number) {
   };
   if (t.kitchenZ > 0) zone(deck ? 'wood' : 'tile', t.kitchenA, t.kitchenB, 0, t.kitchenZ); if (deck) return texture(c); zone(t.floor, t.floorA, t.floorB, t.kitchenZ, D);
   if (t.kitchenZ > 0) { box(0, t.kitchenZ - .07, W, .14, tint(t.accent, .08)); box(0, t.kitchenZ - .07, W, .03, 'rgba(255,255,255,.35)'); }
-  const shade = (x0: number, y0: number, x1: number, y1: number, a: number) => { const k = g.createLinearGradient(x0 * S, y0 * S, x1 * S, y1 * S); k.addColorStop(0, `rgba(70,30,45,${a})`); k.addColorStop(1, 'rgba(70,30,45,0)'); g.fillStyle = k; g.fillRect(0, 0, c.width, c.height); };
+  const shade = (x0: number, y0: number, x1: number, y1: number, a: number) => { const k = g.createLinearGradient(x0 * S, y0 * S, x1 * S, y1 * S); k.addColorStop(0, `rgba(70,30,45,${a})`); k.addColorStop(1, 'rgba(70,30,45,0)'); g.fillStyle = k; g.fillRect(0, 0, FW, FH); };
   shade(0, 0, 0, 1.3, .34); shade(0, 0, 1.3, 0, .34); shade(0, D, 0, D - .6, .2); shade(W, 0, W - .6, 0, .2); return texture(c);
 }
-export const tile = (w: number, h: number, f: (g: Ctx) => void, repeat: [number, number]) => { const [c, g] = canvas(w, h); seed = 11; f(g); return texture(c, repeat); };
+export const tile = (w: number, h: number, f: (g: Ctx) => void, repeat: [number, number]) => { const [c, g] = canvas(w, h, 2); seed = 11; f(g); return texture(c, repeat); };
 export const ground = (w: number, d: number, tex: THREE.Texture, x: number, z: number, y = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: .95 })); m.position.set(x, y, z); m.receiveShadow = true; return m; };
 
 /* Painted grounds shared by the shops and the town. */

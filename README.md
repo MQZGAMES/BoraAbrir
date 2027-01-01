@@ -17,8 +17,21 @@
 - **Evolução:** obras no próprio cenário, expansão do salão, 10 níveis por equipamento, treinos da equipe, melhorias do dono, vantagens permanentes por estrelas e filiais sem limite depois de completar um negócio.
 - **Economia:** ingredientes, salários, gorjetas, produto em alta, horário de pico, lucro dos negócios enquanto você está em outro ou com o jogo fechado, e um painel de finanças.
 - **Objetivos:** missões sem prazo, conquistas em níveis e nível do dono, que pagam em estrelas. Dinheiro só vem dos negócios: não há presentes nem prêmio diário.
-- **Sem anúncios, sem compras, sem cadastro.** O progresso fica no navegador, com cópia de segurança em código nos Ajustes.
+- **Vários jogadores:** cada um com nome, nível, dinheiro, estrelas e negócios próprios. A tela inicial mostra todos e você escolhe quem vai jogar.
+- **Sem anúncios, sem compras, sem cadastro.** O progresso fica no navegador, com cópia de segurança em código nos Ajustes e, se você quiser, num repositório privado seu no GitHub.
 - **Instalável (PWA)** e joga sem internet depois da primeira visita.
+
+## Salvar no GitHub (opcional)
+
+Um só token guarda todos os jogadores e os leva para qualquer aparelho.
+
+1. No jogo, abra **Salvar no GitHub → Conectar** (na tela inicial ou em Ajustes).
+2. **Criar repositório:** o link já vem preenchido com o nome `boraabrir-saves`. Deixe **Private** marcado e confirme.
+3. **Gerar token:** o link abre um token *fine-grained*, de 366 dias, com a permissão **Contents: Read and write**. Em **Repository access**, escolha **Only select repositories** e marque só `boraabrir-saves`.
+4. Copie o token (`github_pat_…`), cole no jogo e toque em **Conectar**.
+5. Escolha ou crie um jogador. Em outro aparelho, repita só o passo 4: os jogadores aparecem na lista.
+
+O token fica apenas no navegador e só é enviado para `api.github.com`. Quem tem o token pode ler e mudar os saves: não o compartilhe. Para cancelar o acesso, apague o token em *GitHub → Settings → Developer settings*.
 
 ## Rodar
 
@@ -37,8 +50,9 @@ O push na `main` testa, compila e publica no GitHub Pages (`.github/workflows/pa
 | --- | --- |
 | `src/data/` | Tudo o que é conteúdo: produtos, negócios, a cidade (`city.ts`), melhorias, conquistas, guarda-roupa (`wardrobe.ts`). |
 | `src/sim/` | A simulação, sem nada de tela: `sim.ts` (uma loja em funcionamento), `game.ts` (progresso, dinheiro, missões, save), `city.ts` (a cidade em movimento), `grid.ts` (caminhos). |
-| `src/gfx/` | O que se vê: `stage.ts` (câmera, luz, qualidade automática), `models.ts` e `builder.ts` (modelos), `characters.ts`, `room.ts` e `view.ts` (loja), `beach.ts`, `beachscene.ts` e `shore.ts` (praia), `cityscape.ts` e `cityview.ts` (cidade), `studio.ts` (provador). |
-| `src/ui/` | Painéis, HUD, mapa (`map.ts`) e loja de roupas (`boutique.ts`) em HTML/CSS. |
+| `src/gfx/` | O que se vê: `stage.ts` (câmera, luz, imagem), `tuner.ts` (qualidade automática), `models.ts` e `builder.ts` (modelos), `characters.ts`, `room.ts` e `view.ts` (loja), `beach.ts`, `beachscene.ts` e `shore.ts` (praia), `cityscape.ts` e `cityview.ts` (cidade), `studio.ts` (provador). |
+| `src/cloud/` | Save no GitHub: `github.ts` (a API) e `sync.ts` (quem está na frente, conflito, exclusão). |
+| `src/ui/` | Tela de jogadores (`title.ts`), painéis, HUD, mapa (`map.ts`) e loja de roupas (`boutique.ts`) em HTML/CSS. |
 | `src/guide.ts` | A seta do tutorial: calcula a ação mais útil em qualquer negócio. |
 | `src/audio.ts` | Música e efeitos sintetizados na hora; não há arquivo de áudio. |
 | `tests/` | Testes automáticos, inclusive os robôs que jogam até o fim. |
