@@ -46,7 +46,7 @@ export const WEAR: Wear[] = [
   { id: 'sundress', slot: 'full', cat: 'dresses', name: 'Vestido de verão', price: 380, colors: TONES, fx: { body: '@', sleeves: 'none', legs: 'bare', parts: [S('@'), ['flowers', 't', W]] } },
   { id: 'dotdress', slot: 'full', cat: 'dresses', name: 'Vestido de bolinhas', price: 1300, colors: ['#e8483f', '#2c3348', '#ff8fb5', '#2fb0a5', '#ffcb3d'], fx: { body: '@', sleeves: 'short', legs: 'bare', parts: [S('@'), ['dots', 't', W], ['belt', 't', W]] } },
   { id: 'cocktail', slot: 'full', cat: 'dresses', name: 'Vestido de festa', price: 12000, colors: ['#8f2330', '#2b2d38', '#8a63d2', '#1f8f77', '#ff8fb5'], fx: { body: '@', sleeves: 'none', legs: 'bare', parts: [['midi', 't', '@'], ['belt', 't', '#ffc83d']] } },
-  { id: 'gown', slot: 'full', cat: 'dresses', name: 'Vestido de gala', price: 260000, colors: ['#c9302c', '#3d7fe0', '#e9b637', '#8a63d2', '#f4f1ea', '#1f8f77'], fx: { body: '@', sleeves: 'none', legs: 'bare', parts: [['gown', 't', '@'], ['sparkle', 't', W], ['belt', 't', '#ffe08a']] } },
+  { id: 'gown', slot: 'full', cat: 'dresses', name: 'Vestido de gala', price: 260000, colors: ['#c9302c', '#3d7fe0', '#e9b637', '#8a63d2', '#f4f1ea', '#1f8f77'], fx: { body: '@', sleeves: 'none', legs: 'bare', parts: [['gown', 't', '@'], ['sparkle', 't', W], ['glitter', 't', W], ['belt', 't', '#ffe08a']] } },
   /* beach */
   { id: 'surf', slot: 'bottom', cat: 'beach', name: 'Bermuda de surfe', price: 160, colors: ['#3d7fe0', '#ff8f5a', '#2fb0a5', '#ff5f8f', '#ffcb3d'], fx: { legs: 'short', leg: '@', parts: [['waist', 't', W]] } },
   { id: 'bare', slot: 'top', cat: 'beach', name: 'Sem camisa', price: 0, colors: ['#e9ae80'], only: 'm', fx: { body: 'skin', sleeves: 'none' } },
@@ -97,7 +97,7 @@ export const WEAR: Wear[] = [
   { id: 'classic', slot: 'wrist', cat: 'watches', name: 'Relógio de couro', price: 3600, colors: ['#6b3d27', '#2b2d3a', '#8f2330'], fx: { parts: [['w_classic', 'l', '@']] } },
   { id: 'goldwatch', slot: 'wrist', cat: 'watches', name: 'Relógio de ouro', price: 420000, colors: GOLD, fx: { parts: [['w_gold', 'l', '@']] } },
   /* extras */
-  { id: 'apron', slot: 'apron', cat: 'extras', name: 'Avental', price: 0, colors: ['#3d6fd6', '#e8483f', '#ffffff', '#2c3e68', '#2fb0a5', '#ff5fa2', '#ffc63a'], fx: { parts: [['apron', 't', '@']] } },
+  { id: 'apron', slot: 'apron', cat: 'extras', name: 'Avental de trabalho', price: 0, colors: ['#3d6fd6', '#e8483f', '#ffffff', '#2c3e68', '#2fb0a5', '#ff5fa2', '#ffc63a'], fx: { parts: [['apron', 't', '@']] } },
   { id: 'scarf', slot: 'neck', cat: 'extras', name: 'Cachecol', price: 300, colors: TONES, fx: { parts: [['scarf', 't', '@']] } },
   { id: 'backpack', slot: 'back', cat: 'extras', name: 'Mochila', price: 680, colors: TONES, fx: { parts: [['backpack', 't', '@']] } },
   { id: 'purse', slot: 'back', cat: 'extras', name: 'Bolsa', price: 5200, colors: ['#8f2330', '#2b2d38', '#c8a46a', '#ff8fb5', '#f4f1ea'], fx: { parts: [['purse', 't', '@']] } },

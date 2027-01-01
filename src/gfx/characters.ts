@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Builder, build } from './builder';
 import { charMat } from './material';
+import { CAST, LONG, OUTFIT, STANDING } from './outfit';
+import { HAIRTONES, SKINTONES, wearById, type LookSave, type PartUse, type Slot } from '../data/wardrobe';
 import type { Anim } from '../sim/sim';
 
 /** Every character is assembled from these parts; each part is one instanced draw call shared by the whole crowd. */
@@ -10,12 +12,13 @@ type F = (b: Builder) => void;
 const dome = (r: number, theta: number) => new THREE.SphereGeometry(r, 20, 9, 0, PI * 2, 0, theta);
 const hairBase: F = b => b.geo(dome(HEAD + .022, 1.5), W, { y: HEAD + .012, z: -.018, rx: -.3 });
 const PARTS: Record<string, F> = {
+  ...OUTFIT,
   head: b => { b.ball(HEAD, W, { y: HEAD, sy: .96, sx: 1.03 }, 20, 13).ball(.055, W, { x: -.285, y: HEAD - .02, sx: .6 }, 8, 5).ball(.055, W, { x: .285, y: HEAD - .02, sx: .6 }, 8, 5).ball(.034, '#ffdccb', { y: HEAD - .035, z: .28, sy: .85 }, 8, 5).cyl(.085, .08, .1, '#f0dcd0', { y: -.05 }, .01, 12); for (const x of [-.165, .165]) b.ball(.05, '#ffb6a4', { x, y: HEAD - .085, z: .212, sz: .3, sy: .7, ry: x * 4 }, 9, 5); },
   eyes: b => { for (const x of [-.1, .1]) b.ball(.042, '#2b2230', { x, z: .254, sz: .42, sy: 1.32, ry: x * 3.2 }, 10, 7).ball(.0145, '#ffffff', { x: x + .012, y: .021, z: .273, sz: .5 }, 6, 4); },
   mouth: b => b.ring(.05, .0115, '#a8413d', { y: HEAD - .085, z: .262, rz: PI, rx: .22 }, PI, 12),
   grin: b => b.geo(new THREE.CircleGeometry(.062, 16, PI, PI), '#8e2f35', { y: HEAD - .083, z: .2725, rx: .22 }).geo(new THREE.CircleGeometry(.04, 12, PI * 1.12, PI * .76), '#ff8f8f', { y: HEAD - .103, z: .2755, rx: .22 }),
   frown: b => b.ring(.045, .011, '#a8413d', { y: HEAD - .145, z: .25, rx: .3 }, PI, 12),
-  brows: b => { for (const x of [-.1, .1]) b.cap(.0125, .05, W, { x, y: HEAD + .085, z: .262, rz: PI / 2 - x * .9 }, 6); },
+  brows: b => { for (const x of [-.1, .1]) b.cap(.0125, .05, W, { x, y: HEAD + .088, z: .262, rz: PI / 2 - x * 3.2 }, 6); },
   torso: b => b.lathe([[0, -.03], [.15, -.03], [.19, 0], [.205, .08], [.19, .24], [.165, .37], [.12, .44], [0, .47]], W, {}, 20),
   tee: b => b.lathe([[.209, .07], [.2085, .1], [.2, .185], [.196, .21]], W, {}, 20),
   apron: b => { b.geo(new THREE.LatheGeometry([[.225, -.1], [.222, .05], [.207, .22]].map(p => new THREE.Vector2(...p as [number, number])), 14, -1.25, 2.5), W).geo(new THREE.LatheGeometry([[.207, .22], [.18, .37]].map(p => new THREE.Vector2(...p as [number, number])), 8, -.62, 1.24), W).ring(.208, .013, '#e6e6e6', { y: .21, rx: PI / 2 }, PI * 2, 22).geo(new THREE.LatheGeometry([[.232, .0], [.226, .1]].map(p => new THREE.Vector2(...p as [number, number])), 6, -.5, 1), '#dedede'); for (const x of [-.1, .1]) b.box(.025, .15, .012, W, { x, y: .33, z: .152, rx: -.42, rz: -x }, .004, 1); },
@@ -47,30 +50,41 @@ const PARTS: Record<string, F> = {
   bag: b => b.box(.26, .3, .17, '#eac48d', { y: -.34 }, .02, 1).box(.1, .1, .01, W, { y: -.24, z: .088 }, .004, 1).ring(.055, .011, '#a97b49', { y: -.04 }, PI, 10),
   broom: b => b.cyl(.02, .02, .95, '#c98a52', { y: -.55 }, .005, 8).box(.3, .16, .09, '#ffcb3d', { y: -.68 }, .03, 1).box(.3, .05, .1, '#e8483f', { y: -.53 }, .015, 1),
 };
-export const HAIRS = ['h_short', 'h_bob', 'h_bun', 'h_long', 'h_curly', 'h_spike'];
-export interface Look { skin: string; hair: string; hairColor: string; shirt: string; stripe?: string; pants: string; shoes: string; apron?: string; hat?: string; hatColor?: string; glasses?: boolean; beard?: boolean; skirt?: string; tie?: string; size: number; }
+export const HAIRS = ['h_short', 'h_bob', 'h_bun', 'h_long', 'h_curly', 'h_spike', 'h_fade', 'h_pony', 'h_braids', 'h_afro'];
+export interface Look { skin: string; hair: string; hairColor: string; shirt: string; stripe?: string; pants: string; shoes: string; apron?: string; hat?: string; hatColor?: string; glasses?: boolean; beard?: boolean; skirt?: string; tie?: string; size: number; fem?: boolean; moustache?: boolean; sleeves?: 'short' | 'long' | 'none'; /** sleeves of another colour */ arm?: string; legs?: 'long' | 'short' | 'bare'; shoe?: string; parts?: PartUse[]; }
 const SKIN = ['#ffd9bd', '#f8c9a2', '#e9ae80', '#cf9062', '#a86d45', '#7f4e33', '#5f3a28'], HAIR = ['#2c211f', '#4a2f22', '#7b4a28', '#b8743a', '#e3b04f', '#8f3b2a', '#57525d', '#d9d5d2'], SHIRT = ['#ff7a6b', '#ffb648', '#56b7e6', '#6cc873', '#a98be6', '#ff94b8', '#f7f2e8', '#3f6fb5', '#2fb0a5', '#e25b72', '#ffd75e', '#7c8aa5'], PANTS = ['#3d5288', '#4b4f63', '#8a6a4f', '#2f6f78', '#6d5591', '#c9b391', '#59647a'], SHOES = ['#ffffff', '#3b3f4d', '#e8483f', '#8a5a37', '#3f8fe0'];
 /** Deterministic look from a seed, so customers keep their appearance. */
 export function randomLook(seed: number): Look {
   let s = seed >>> 0 || 1; const r = () => { s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9E3779B9 >>> 0; return (s >>> 8 & 0xffff) / 65536; }, p = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
-  for (let i = 0; i < 3; i++) r(); const hair = p(HAIRS), fem = hair === 'h_bob' || hair === 'h_bun' || hair === 'h_long', l: Look = { skin: p(SKIN), hair, hairColor: p(HAIR), shirt: p(SHIRT), pants: p(PANTS), shoes: p(SHOES), size: .95 + r() * .1 };
-  if (r() < .35) l.stripe = p(SHIRT); if (r() < .16) l.glasses = true; if (!fem && r() < .28) l.beard = true; if (fem && r() < .45) l.skirt = p(SHIRT); if (!fem && r() < .2) { l.hat = r() < .75 ? 'cap' : 'straw'; l.hatColor = l.hat === 'cap' ? p(SHIRT) : '#f4d08a'; } if (r() < .1) { l.size *= .8; l.beard = false; } return l;
+  for (let i = 0; i < 3; i++) r(); const hair = p(HAIRS), fem = hair === 'h_bob' || hair === 'h_bun' || hair === 'h_long' || hair === 'h_pony' || hair === 'h_braids' || hair === 'h_afro' && r() < .5, l: Look = { skin: p(SKIN), hair, hairColor: p(HAIR), shirt: p(SHIRT), pants: p(PANTS), shoes: p(SHOES), size: .95 + r() * .1 };
+  if (r() < .35) l.stripe = p(SHIRT); if (r() < .16) l.glasses = true; if (!fem && r() < .28) l.beard = true; if (fem && r() < .45) l.skirt = p(SHIRT); if (!fem && r() < .2) { l.hat = r() < .75 ? 'cap' : 'straw'; l.hatColor = l.hat === 'cap' ? p(SHIRT) : '#f4d08a'; } l.fem = fem; if (l.skirt) l.legs = 'bare'; else if (r() < .22) l.legs = 'short'; if (r() < .25) l.sleeves = 'long'; else if (fem && r() < .2) l.sleeves = 'none'; const x: PartUse[] = l.parts = []; if (fem && l.skirt && r() < .5) { l.shirt = l.skirt; l.stripe = undefined; if (r() < .5) x.push(['dots', 't', '#ffffff']); } if (r() < .12) x.push(['backpack', 't', p(SHIRT)]); else if (fem && r() < .16) x.push(['purse', 't', p(SHOES)]); if (!l.glasses && r() < .1) x.push(['g_sun', 'h', '#2b2d3a']); if (fem && r() < .3) x.push(['e_hoop', 'h', '#ffc83d']); if (!fem && !l.beard && r() < .1) l.moustache = true; if (r() < .1) { l.size *= .8; l.beard = l.moustache = false; } return l;
+}
+/** Somebody dressed for the beach. */
+export function beachLook(seed: number): Look { const l = randomLook(seed), c = SHIRT[seed * 7 % SHIRT.length], w = SHIRT[(seed * 5 + 3) % SHIRT.length]; l.apron = l.stripe = l.skirt = undefined; l.size = Math.max(.92, l.size); l.shoe = 'flipflop'; l.shoes = c; l.parts = l.fem ? [['stripes', 't', '#ffffff'], ['sarong', 't', w]] : [['waist', 't', '#ffffff']]; l.sleeves = 'none'; l.legs = l.fem ? 'bare' : 'short'; l.shirt = l.fem ? w : l.skin; l.pants = c; if (seed % 3 === 0) l.parts.push(['g_sun', 'h', '#2b2d3a']); if (seed % 4 === 1) { l.hat = 'straw'; l.hatColor = '#f4d08a'; } return l; }
+const ORDER: Slot[] = ['bottom', 'top', 'full', 'neck', 'back', 'apron', 'ear', 'glasses', 'hat', 'arm', 'wrist', 'shoes'];
+/** What the wardrobe of the player looks like in 3D. */
+export function lookOf(s: LookSave, apron = true, size = 1.1): Look {
+  const skin = SKINTONES[s.skin], l: Look = { skin, hair: s.hair, hairColor: HAIRTONES[s.hairC], shirt: '#ffffff', pants: '#35508f', shoes: '#ffffff', size, fem: s.sex === 'f', beard: s.beard === 1, moustache: s.beard === 2, parts: [] };
+  for (const k of ORDER) { const v = s.wear[k], w = v && wearById(v[0]); if (!v || !w) continue; const pick = w.colors[v[1]] ?? w.colors[0], c = (x: string) => x === '@' ? pick : x === 'skin' ? skin : x, f = w.fx; if (f.body) { l.shirt = c(f.body); l.sleeves = f.sleeves; l.arm = f.arm && c(f.arm); } if (f.legs) { l.legs = f.legs; l.pants = f.leg ? c(f.leg) : skin; } if (f.shoe) { l.shoe = f.shoe; l.shoes = pick; } if (f.hat) { l.hat = f.hat; l.hatColor = pick; } for (const [id, a, x] of f.parts ?? []) if (id === 'apron') { if (apron) l.apron = c(x); } else l.parts!.push([id, a, c(x)]); } return l;
 }
 export interface Pose { x: number; y: number; z: number; yaw: number; scale: number; squash: number; anim: Anim; phase: number; t: number; carry: number; run: number; blink: number; mood: number; bag?: boolean; broom?: boolean; lean: number; }
 
 const M0 = new THREE.Matrix4(), MT = new THREE.Matrix4(), MH = new THREE.Matrix4(), ML = new THREE.Matrix4(), OUT = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
 const col = new Map<string, THREE.Color>(), C = (c: string) => { let k = col.get(c); if (!k) col.set(c, k = new THREE.Color(c)); return k; }, WHITE = new THREE.Color(1, 1, 1);
 const loc = (m: THREE.Matrix4, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => m.compose(pv.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, 'YXZ')), sv.set(sx, sy, sz));
+const TWO = new Set(['leg', 'hand', 'sleeve', 'arm', 'shorts', 'foot', 'shoe', 'flipflop', 'boot', 'dressshoe', 'heel']);
 const geos = new Map<string, THREE.BufferGeometry>();
 const partGeo = (id: string) => { let g = geos.get(id); if (!g) geos.set(id, g = build(PARTS[id])); return g; };
 
+/** Hair that still shows under a hat. */
+const KEEP = new Set(['h_long', 'h_bob', 'h_braids', 'h_pony']);
 export class Crowd {
   group = new THREE.Group(); private mesh = new Map<string, THREE.InstancedMesh>(); private n = new Map<string, number>();
   constructor(private max = 72) {}
   begin() { for (const k of this.n.keys()) this.n.set(k, 0); }
   end() { for (const [k, m] of this.mesh) { const c = this.n.get(k)!; m.count = c; m.visible = c > 0; if (c) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; } } }
   private put(id: string, base: THREE.Matrix4, l: THREE.Matrix4 | null, c: THREE.Color) {
-    let m = this.mesh.get(id); if (!m) { const cap = id === 'leg' || id === 'shoe' || id === 'hand' || id === 'sleeve' ? this.max * 2 : this.max; m = new THREE.InstancedMesh(partGeo(id), charMat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.frustumCulled = false; m.castShadow = !['eyes', 'mouth', 'grin', 'frown', 'brows', 'glasses', 'tee', 'apron', 'tie', 'beard', 'sleeve', 'hand', 'shoe', 'headset'].includes(id) && !id.startsWith('h_'); m.receiveShadow = true; this.mesh.set(id, m); this.n.set(id, 0); this.group.add(m); }
+    let m = this.mesh.get(id); if (!m) { const cap = TWO.has(id) ? this.max * 2 : this.max; m = new THREE.InstancedMesh(partGeo(id), charMat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.frustumCulled = false; m.castShadow = CAST.has(id); m.receiveShadow = true; this.mesh.set(id, m); this.n.set(id, 0); this.group.add(m); }
     const i = this.n.get(id)!; if (i >= m.instanceMatrix.count) return; m.setMatrixAt(i, l ? OUT.multiplyMatrices(base, l) : base); m.setColorAt(i, c); this.n.set(id, i + 1);
   }
   draw(k: Look, p: Pose) {
@@ -78,20 +92,20 @@ export class Crowd {
     const jump = p.anim === 'cheer' ? Math.abs(Math.sin(t * 7)) * .16 : 0, bob = walk * Math.abs(Math.cos(p.phase)) * .05 + (walk ? 0 : Math.sin(t * 2.6) * .006), sq = p.squash;
     loc(M0, p.x, p.y + jump + (sit ? .13 : 0), p.z, 0, p.yaw, 0, s * (1 + sq * .5), s * (1 - sq), s * (1 + sq * .5));
     loc(ML, 0, HIP + bob, 0, walk * .1 + p.lean, sw * walk * .1, sw * walk * .05); MT.multiplyMatrices(M0, ML);
-    this.put('torso', MT, null, C(k.shirt)); if (k.stripe) this.put('tee', MT, null, C(k.stripe)); if (k.apron) this.put('apron', MT, null, C(k.apron)); if (k.tie) this.put('tie', MT, null, C(k.tie)); if (k.skirt && !sit) this.put('skirt', MT, null, C(k.skirt));
+    const skin = C(k.skin), shirt = C(k.shirt), pants = C(k.legs === 'bare' || k.legs === 'short' ? k.skin : k.pants), shoes = C(k.shoes), bareArm = k.sleeves === 'none'; let long = 1; this.put(k.fem ? 'torsof' : 'torso', MT, null, shirt); if (bareArm && k.shirt !== k.skin) { this.put('yoke', MT, null, skin); this.put('straps', MT, null, shirt); } if (k.parts) for (const [id, a, c] of k.parts) { if (LONG.has(id) && !sit) long = .5; if (a === 't' && !(sit && STANDING.has(id))) this.put(id, MT, null, C(c)); } if (k.stripe) this.put('tee', MT, null, C(k.stripe)); if (k.apron) this.put('apron', MT, null, C(k.apron)); if (k.tie) this.put('tie', MT, null, C(k.tie)); if (k.skirt && !sit) this.put('skirt', MT, null, C(k.skirt));
     const nod = p.anim === 'eat' ? .1 + Math.max(0, Math.sin(t * 4)) * .16 : p.anim === 'work' ? .16 + Math.sin(t * 5) * .03 : walk * .03, turn = p.anim === 'idle' || p.anim === 'sit' ? Math.sin(t * .7 + k.size * 40) * .22 : 0;
     loc(ML, 0, NECK - HIP, 0, nod - p.lean * .7, turn - sw * walk * .08, Math.sin(t * 1.3 + k.size * 9) * .03 - sw * walk * .04); MH.multiplyMatrices(MT, ML);
     const hair = C(k.hairColor); this.put('head', MH, null, C(k.skin)); loc(ML, 0, HEAD + .012, 0, 0, 0, 0, 1, Math.max(.08, 1 - p.blink), 1); this.put('eyes', MH, ML, WHITE); this.put('brows', MH, null, hair); this.put(p.mood > .5 ? 'grin' : p.mood < -.5 ? 'frown' : 'mouth', MH, null, WHITE);
-    const covers = k.hat && k.hat !== 'headset' && k.hat !== 'crown' && k.hat !== 'visor'; if (!covers || k.hair === 'h_long' || k.hair === 'h_bob') this.put(k.hair, MH, null, hair); else { loc(ML, 0, -.02, .004, 0, 0, 0, .965, .93, .965); this.put('h_short', MH, ML, hair); }
-    if (k.hat) this.put(k.hat, MH, covers || k.hat === 'crown' ? loc(ML, 0, .025, -.005, 0, 0, 0, 1.1, 1.08, 1.1) : null, C(k.hatColor ?? '#ffffff')); if (k.glasses) this.put('glasses', MH, null, WHITE); if (k.beard) this.put('beard', MH, null, hair);
-    const skin = C(k.skin), shirt = C(k.shirt), pants = C(k.pants), shoes = C(k.shoes);
+    const covers = k.hat && k.hat !== 'headset' && k.hat !== 'crown' && k.hat !== 'visor'; if (k.hair === 'h_bald') { /* nothing to draw */ } else if (!covers || KEEP.has(k.hair)) this.put(k.hair, MH, null, hair); else { loc(ML, 0, -.02, .004, 0, 0, 0, .965, .93, .965); this.put('h_short', MH, ML, hair); }
+    if (k.hat) this.put(k.hat, MH, covers || k.hat === 'crown' ? loc(ML, 0, .025, -.005, 0, 0, 0, 1.1, 1.08, 1.1) : null, C(k.hatColor ?? '#ffffff')); if (k.glasses) this.put('glasses', MH, null, WHITE); if (k.beard) this.put('beard', MH, null, hair); if (k.moustache) this.put('moustache', MH, null, hair); if (k.fem) this.put('lashes', MH, null, WHITE); if (k.parts) for (const [id, a, c] of k.parts) if (a === 'h') this.put(id, MH, null, C(c));
+    const sleeve = k.arm ? C(k.arm) : shirt, shoe = k.shoe ?? 'shoe';
     for (const d of [-1, 1]) {
       let rx = sw * d * walk * .85, rz = d * .16;
       if (p.carry) { rx = -1.22 + Math.sin(p.phase * 2) * walk * .04; rz = -d * .2; } else if (p.anim === 'eat') { rx = d > 0 ? -1.15 - Math.max(0, Math.sin(t * 4)) * .95 : -1.05; rz = -d * .32; } else if (p.anim === 'sit') { rx = -.95; rz = -d * .22; } else if (p.anim === 'work') { rx = -1.1 + Math.sin(t * 9 + d) * .32; rz = -d * .12; } else if (p.anim === 'cheer') { rx = -2.8 + Math.sin(t * 14) * .2; rz = d * .35; } else if (p.anim === 'sad') { rx = -.1; rz = d * .05; } else if (!walk) rz = d * (.17 + Math.sin(t * 2.6) * .025);
       if (p.broom && !p.carry) { rx = -.85 + Math.sin(t * 5) * .25; rz = -d * .35; }
-      loc(ML, d * .205, .375, 0, rx, 0, rz); this.put('sleeve', MT, ML, shirt); this.put('hand', MT, ML, skin); if (p.bag && d > 0 && !p.carry) { loc(ML, .25, .1, .02, sw * walk * .25, 0, 0); this.put('bag', MT, ML, C('#e8483f')); }
+      loc(ML, d * .205, .375, 0, rx, 0, rz); this.put(k.sleeves === 'long' ? 'arm' : 'sleeve', MT, ML, bareArm ? skin : sleeve); this.put('hand', MT, ML, skin); if (k.parts) for (const [id, a, c] of k.parts) if (a === 'a' || a === (d > 0 ? 'l' : 'r')) this.put(id, MT, ML, C(c)); if (p.bag && d > 0 && !p.carry) { loc(ML, .25, .1, .02, sw * walk * .25, 0, 0); this.put('bag', MT, ML, C('#e8483f')); }
       if (p.broom && !p.carry && d > 0) { loc(ML, 0, .28, .3, -.35, Math.sin(t * 5) * .3, 0); this.put('broom', MT, ML, WHITE); }
-      const lx = sit ? -1.42 + (d > 0 ? .1 : 0) + Math.sin(t * 2 + d) * .04 : -sw * d * walk * .95, ly = HIP + (sit ? .01 : Math.max(0, Math.cos(p.phase) * d) * walk * .07); loc(ML, d * .092, ly, sit ? .06 : 0, lx, 0, 0); this.put('leg', M0, ML, pants); this.put('shoe', M0, ML, shoes);
+      const lx = sit ? -1.42 + (d > 0 ? .1 : 0) + Math.sin(t * 2 + d) * .04 : -sw * d * walk * .95 * long, ly = HIP + (sit ? .01 : Math.max(0, Math.cos(p.phase) * d) * walk * .07); loc(ML, d * .092, ly, sit ? .06 : 0, lx, 0, 0); this.put('leg', M0, ML, pants); if (k.legs === 'short') this.put('shorts', M0, ML, C(k.pants)); this.put(shoe, M0, ML, shoes); if (shoe === 'flipflop' || shoe === 'heel') this.put('foot', M0, ML, skin);
     }
   }
 }
