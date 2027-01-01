@@ -10,13 +10,15 @@ export interface BizSave {
 }
 export interface Mission { kind: 'serve' | 'sell' | 'earn' | 'build' | 'upgrade' | 'clean' | 'setup'; item?: string; need: number; got: number; stars: number; }
 export interface Save {
-  v: 1; money: number; stars: number; level: number; xp: number; owner: Record<string, number>; perks: Record<string, number>; look: LookSave; owned: string[]; /** the player is inside `cur` or walking outside */ where: 'shop' | 'city';
+  v: 1; /** name of the player */ name: string; money: number; stars: number; level: number; xp: number; owner: Record<string, number>; perks: Record<string, number>; look: LookSave; owned: string[]; /** the player is inside `cur` or walking outside */ where: 'shop' | 'city';
   biz: Record<string, BizSave>; cur: string; stats: Partial<Record<Stat, number>>; ach: Record<string, number>; missions: Mission[]; tut: number; seen: number; played: number;
   set: { music: number; sfx: number; haptic: boolean; quality: 'auto' | 'high' | 'low' }; ledger: { gross: number; cogs: number; wages: number; tips: number; invest: number; rent: number };
 }
 const blank = (): BizSave => ({ open: false, done: [], paid: {}, eq: {}, team: {}, stock: {}, cash: {}, rate: 0, served: 0, earned: 0, branches: 0, till: 0, complete: false });
-export const newSave = (now = 0): Save => ({
-  v: 1, money: 0, stars: 0, level: 1, xp: 0, owner: {}, perks: {}, look: newLook(), owned: [...FREE], where: 'shop', biz: Object.fromEntries(BUSINESSES.map((b, i) => [b.id, { ...blank(), open: i === 0 }])), cur: BUSINESSES[0].id,
+export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
+export const NAME_MAX = 16, cleanName = (n: unknown) => typeof n === 'string' ? [...n.replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim() : '';
+export const newSave = (now = 0, name = ''): Save => ({
+  v: 1, name, money: 0, stars: 0, level: 1, xp: 0, owner: {}, perks: {}, look: newLook(), owned: [...FREE], where: 'shop', biz: Object.fromEntries(BUSINESSES.map((b, i) => [b.id, { ...blank(), open: i === 0 }])), cur: BUSINESSES[0].id,
   stats: { opened: 1 }, ach: {}, missions: [], tut: 0, seen: now, played: 0, set: { music: .6, sfx: .8, haptic: true, quality: 'auto' }, ledger: { gross: 0, cogs: 0, wages: 0, tips: 0, invest: 0, rent: 0 },
 });
 const nums = (o: unknown): Record<string, number> => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^[\w:-]{1,40}$/.test(k) && Number.isFinite(v) && (v as number) >= 0)) as Record<string, number>;
@@ -29,7 +31,7 @@ export function readSave(raw: string | null, now = 0): Save {
     const old = s.where === undefined, out: Save = { ...d, ...s, set: { ...d.set, ...s.set }, ledger: { ...d.ledger, ...s.ledger }, biz: { ...d.biz } };
     for (const b of BUSINESSES) { const v = { ...blank(), ...(s.biz[b.id] ?? d.biz[b.id]) }; v.open = !!v.open; v.complete = !!v.complete; for (const k of ['paid', 'eq', 'team', 'cash'] as const) v[k] = nums(v[k]); v.stock = Object.fromEntries(Object.entries(v.stock && typeof v.stock === 'object' ? v.stock : {}).map(([k, o]) => [k, nums(o)])); v.done = [...new Set(Array.isArray(v.done) ? v.done : [])].filter(id => b.unlocks.some(u => u.id === id)); for (const k of ['rate', 'served', 'earned', 'branches', 'till'] as const) if (!Number.isFinite(v[k]) || v[k] < 0) v[k] = 0; /* version 1.0 sold manager and desk together */ if (old && v.done.includes('mgr') && !v.done.includes('desk') && b.unlocks.some(u => u.id === 'desk')) v.done.push('desk'); out.biz[b.id] = v; }
     for (const k of ['money', 'stars', 'xp', 'played', 'seen'] as const) if (!Number.isFinite(out[k]) || out[k] < 0) out[k] = d[k];
-    if (!Number.isFinite(out.level) || out.level < 1) out.level = 1;
+    out.name = cleanName(s.name); if (!Number.isFinite(out.level) || out.level < 1) out.level = 1;
     out.biz[BUSINESSES[0].id].open = true; if (!out.biz[out.cur]?.open) out.cur = BUSINESSES[0].id; out.where = out.where === 'city' ? 'city' : 'shop';
     out.missions = (Array.isArray(out.missions) ? out.missions : []).filter(m => m && KINDS.includes(m.kind) && (m.kind === 'sell' ? !!ITEMS[m.item!] : !m.item) && [m.need, m.got, m.stars].every(n => Number.isFinite(n) && n >= 0) && m.need > 0).slice(0, 3).map(({ kind, item, need, got, stars }) => ({ kind, item, need, got, stars }));
     for (const k of ['owner', 'perks', 'stats', 'ach'] as const) out[k] = nums(out[k]) as never; const l = nums(out.ledger); for (const k of ['gross', 'cogs', 'wages', 'tips', 'invest', 'rent'] as const) out.ledger[k] = l[k] ?? 0;

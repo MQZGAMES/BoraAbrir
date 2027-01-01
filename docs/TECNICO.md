@@ -41,17 +41,28 @@ O jogo e as miniaturas usam o mesmo `WebGLRenderer`. Miniaturas são desenhadas 
 
 ## Progresso e save
 
-`localStorage`, chave `boraabrir.save.v1`, com uma segunda cópia. Salva a cada 5 s, ao trocar de negócio e ao esconder a página. A leitura valida cada campo e ignora o que não conhece, então um save antigo ou danificado não derruba o jogo. Saves da versão 1 entram na cidade com tudo o que tinham, mais o carrinho. Duas abas abertas: a mais antiga recarrega em vez de sobrescrever. A cópia em código (Ajustes) leva o progresso para outro aparelho.
+`localStorage`, uma chave por jogador (`boraabrir.p.<id>`), com uma segunda cópia. O save único das versões anteriores (`boraabrir.save.v1`) vira o "Jogador 1" na primeira abertura. Salva a cada 5 s, ao trocar de negócio e ao esconder a página. A leitura valida cada campo e ignora o que não conhece, então um save antigo ou danificado não derruba o jogo. Saves da versão 1 entram na cidade com tudo o que tinham, mais o carrinho. Duas abas abertas: a mais antiga recarrega em vez de sobrescrever. A cópia em código (Ajustes) leva o progresso para outro aparelho.
 
 O relógio do aparelho define o lucro com o jogo fechado, com limite de horas. Não há servidor, portanto não há proteção contra quem altera o relógio ou o save.
+
+### GitHub
+
+Opcional. Um token e um repositório privado guardam todos os jogadores, um arquivo por jogador (`boraabrir/<id>.json`).
+
+- O navegador grava sempre primeiro; o envio vem depois, no máximo uma versão por minuto e uma ao esconder a página. Sem internet, o jogo segue e envia quando ela voltar.
+- Cada arquivo leva um vetor de versões por aparelho. Quem está só atrás é atualizado; quem está só na frente envia; se os dois andaram, o jogador escolhe entre um, outro ou os dois.
+- O GitHub recusa gravação com `sha` antigo, então dois aparelhos ao mesmo tempo nunca se sobrescrevem sem comparar.
+- Apagar deixa uma marca no arquivo. Um arquivo ausente nunca é entendido como exclusão.
+- Repositório público é recusado. Token inválido interrompe os envios e avisa o jogador. O token fica no `localStorage`, que é comum a todos os jogos de `mqzgames.github.io`.
 
 ## Gráficos e desempenho
 
 - Um material para quase tudo (atlas + cor por vértice) e instâncias para itens e partes dos personagens: cerca de 110 chamadas de desenho na loja mais cheia.
 - O cenário é cortado em áreas de 11 m para não desenhar o que está fora da tela.
 - Uma luz com sombra suave e ambiente pré-filtrado. Brilhos, sombras de contato e balões são planos no mesmo atlas.
-- **Qualidade automática:** se o quadro passa de 21 ms, baixa resolução, mapa de sombras e frequência das sombras em cinco degraus. Dá para fixar em Ajustes.
-- Ícones de produtos são fotografias dos próprios modelos, feitas na abertura.
+- **Qualidade automática (`tuner.ts`):** a imagem usa até 3 pixels por ponto. Só lentidão contínua (quadros acima de 21 ms por uns 5 s) baixa um degrau, primeiro nas sombras e depois na resolução; com folga, a nitidez volta. Se baixar não acelera nada (celular em economia de energia, a 30 quadros), a imagem nítida é restaurada. Dá para fixar em Ajustes.
+- Ícones de produtos e retratos são fotografias dos próprios modelos, feitas no tamanho exato em que aparecem, vezes a densidade da tela.
+- Pisos e chãos são pintados com até 112 pixels por metro, e as texturas usam um nível um pouco mais fino que o padrão.
 
 ## Modelos
 
@@ -62,19 +73,21 @@ O relógio do aparelho define o lucro com o jogo fechado, com limite de horas. N
 | Arquivo | Confere |
 | --- | --- |
 | `layout.test.ts` | Nada sobreposto e tudo alcançável em cada etapa de cada mapa |
+| `cloud.test.ts` | Vários jogadores, dois aparelhos, conflito, exclusão, token recusado, falta de internet (GitHub simulado) |
+| `tuner.test.ts` | A nitidez resiste a engasgos, volta depois de um momento pesado e não fica oscilando |
 | `save.test.ts` | Gravar, restaurar, save danificado, lucro offline, missões |
 | `play-*.test.ts` | Um robô completa cada negócio com três sementes, sem espera longa; loja completa anda sozinha |
 | `beach.test.ts` | Montar e fechar os lugares, aluguel, pedido repetido e o que fica guardado no save |
 | `campaign.test.ts` | O jogo inteiro num só save, do carrinho ao último negócio |
 | `city.test.ts` | Lotes sem sobreposição, todas as portas alcançáveis a pé, ninguém atravessa parede, trânsito sem batida, caixa e gerente |
 
-`node scripts/play.mjs <arquivo.mjs>` abre o jogo no Chrome instalado (com `npm run dev` ligado) em qualquer tamanho de tela, com toque, capturas e coleta de erros. Em desenvolvimento, `window.bora` expõe a simulação.
+`node scripts/play.mjs <arquivo.mjs>` abre o jogo no Chrome instalado (com `npm run dev` ligado), passa da tela de jogadores e roda o roteiro em qualquer tamanho de tela, com toque, capturas e coleta de erros. Em desenvolvimento, `window.bora` expõe a simulação.
 
 `sh scripts/balance.sh [minutos] [semente] [negócios]` mostra o ritmo das obras.
 
 ## Limites conhecidos
 
-- O progresso vive no navegador: limpar os dados do site apaga o jogo, salvo se houver cópia em código.
-- Um jogador por aparelho; não há ranking nem nuvem.
+- Sem o GitHub conectado, o progresso vive só no navegador: limpar os dados do site apaga o jogo, salvo se houver cópia em código.
+- Não há ranking nem jogo simultâneo entre jogadores. O token do GitHub vence em até 366 dias e precisa ser trocado.
 - Precisa de WebGL 2.
 - No iPhone, a vibração não existe no navegador e a instalação é manual (Compartilhar → Tela de Início).

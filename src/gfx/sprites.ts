@@ -3,13 +3,13 @@ import { ITEMS } from '../data/items';
 import type { Icons } from './icons';
 
 /** One texture with every 2D sprite of the world: item icons, digits, bubbles, emotes and particles. */
-const CW = 1536, CH = 1024, S = 128, COLS = 12;
+const CW = 1536, CH = 1024, S = 128, COLS = 12, /** drawn larger than these units, for dense screens */ K = 1.5;
 export const cells = new Map<string, [number, number, number, number]>();
 export let atlasTex: THREE.CanvasTexture;
 const reg = (id: string, x: number, y: number, w: number, h: number) => cells.set(id, [x / CW, 1 - (y + h) / CH, w / CW, h / CH]);
 
 export function makeAtlas(icons: Icons, font: string) {
-  const c = document.createElement('canvas'); c.width = CW; c.height = CH; const g = c.getContext('2d')!; let n = 0;
+  const c = document.createElement('canvas'); c.width = CW * K; c.height = CH * K; const g = c.getContext('2d')!; g.scale(K, K); let n = 0;
   const cell = (id: string, f: (g: CanvasRenderingContext2D) => void) => { const x = n % COLS * S, y = Math.floor(n / COLS) * S; n++; g.save(); g.beginPath(); g.rect(x, y, S, S); g.clip(); g.translate(x, y); f(g); g.restore(); reg(id, x + 1, y + 1, S - 2, S - 2); };
   for (const id in ITEMS) cell(id, q => icons.draw(id, q, 6, 6, 116));
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -27,17 +27,17 @@ export function makeAtlas(icons: Icons, font: string) {
   cell('heart', q => { heart(q, 64, 66, 44); q.lineWidth = 12; q.strokeStyle = '#fff'; q.lineJoin = 'round'; q.stroke(); q.fillStyle = '#ff4d6d'; q.fill(); }); cell('alert', q => { q.beginPath(); q.arc(64, 64, 56, 0, 7); q.fillStyle = '#fff'; q.fill(); q.beginPath(); q.arc(64, 64, 47, 0, 7); q.fillStyle = '#ff4d4d'; q.fill(); q.fillStyle = '#fff'; q.beginPath(); q.roundRect(56, 30, 16, 42, 8); q.fill(); q.beginPath(); q.arc(64, 88, 9, 0, 7); q.fill(); });
   cell('crown', q => { q.beginPath(); q.moveTo(18, 98); q.lineTo(12, 40); q.lineTo(40, 62); q.lineTo(64, 24); q.lineTo(88, 62); q.lineTo(116, 40); q.lineTo(110, 98); q.closePath(); q.lineJoin = 'round'; q.lineWidth = 14; q.strokeStyle = '#7d4210'; q.stroke(); q.fillStyle = '#ffcb3d'; q.fill(); q.fillStyle = '#ff5f7c'; q.beginPath(); q.arc(64, 76, 9, 0, 7); q.fill(); }); cell('chev', q => { q.strokeStyle = '#fff'; q.lineWidth = 24; q.lineCap = q.lineJoin = 'round'; q.beginPath(); q.moveTo(26, 84); q.lineTo(64, 44); q.lineTo(102, 84); q.stroke(); }); cell('check', q => { q.beginPath(); q.arc(64, 64, 56, 0, 7); q.fillStyle = '#fff'; q.fill(); q.beginPath(); q.arc(64, 64, 47, 0, 7); q.fillStyle = '#3fbf62'; q.fill(); q.strokeStyle = '#fff'; q.lineWidth = 14; q.lineCap = q.lineJoin = 'round'; q.beginPath(); q.moveTo(42, 66); q.lineTo(58, 82); q.lineTo(88, 48); q.stroke(); });
   // soft rounded square: contact shadow below furniture
-  cell('ao', q => { q.filter = 'blur(13px)'; q.fillStyle = 'rgba(50,24,44,.95)'; q.beginPath(); q.roundRect(27, 27, 74, 74, 10); q.fill(); q.filter = 'none'; });
+  cell('ao', q => { q.filter = `blur(${13 * K}px)`; q.fillStyle = 'rgba(50,24,44,.95)'; q.beginPath(); q.roundRect(27, 27, 74, 74, 10); q.fill(); q.filter = 'none'; });
   cell('foot', q => { q.fillStyle = '#fff'; for (const [x, r] of [[46, -.1], [82, .1]]) { q.save(); q.translate(x, 64); q.rotate(r); q.beginPath(); q.ellipse(0, -14, 13, 21, 0, 0, 7); q.fill(); q.beginPath(); q.ellipse(0, 26, 10, 12, 0, 0, 7); q.fill(); q.restore(); } });
   // order bubbles for 1, 2 and 3 items
-  let x = 0; for (const [i, w] of [[1, 190], [2, 320], [3, 450]]) { const y = CH - S; g.save(); g.translate(x, y); g.shadowColor = 'rgba(40,20,40,.35)'; g.shadowBlur = 8; g.shadowOffsetY = 4; g.fillStyle = '#fffdf8'; g.beginPath(); g.roundRect(8, 6, w - 16, 94, 34); g.moveTo(w / 2 - 15, 98); g.lineTo(w / 2, 119); g.lineTo(w / 2 + 15, 98); g.fill(); g.restore(); reg('bub' + i, x, y, w, S); x += w + 4; }
-  if (n > COLS * (CH / S - 1)) console.warn('sprite atlas is full', n); atlasTex = new THREE.CanvasTexture(c); atlasTex.colorSpace = THREE.NoColorSpace; atlasTex.premultiplyAlpha = true; atlasTex.anisotropy = 2; return c;
+  let x = 0; for (const [i, w] of [[1, 190], [2, 320], [3, 450]]) { const y = CH - S; g.save(); g.translate(x, y); g.shadowColor = 'rgba(40,20,40,.35)'; g.shadowBlur = 8 * K; g.shadowOffsetY = 4 * K; g.fillStyle = '#fffdf8'; g.beginPath(); g.roundRect(8, 6, w - 16, 94, 34); g.moveTo(w / 2 - 15, 98); g.lineTo(w / 2, 119); g.lineTo(w / 2 + 15, 98); g.fill(); g.restore(); reg('bub' + i, x, y, w, S); x += w + 4; }
+  if (n > COLS * (CH / S - 1)) console.warn('sprite atlas is full', n); atlasTex = new THREE.CanvasTexture(c); atlasTex.colorSpace = THREE.NoColorSpace; atlasTex.premultiplyAlpha = true; atlasTex.anisotropy = 4; return c;
 }
 
 const VS = (flat: boolean) => `attribute vec3 iPos; attribute vec4 iBox; attribute vec4 iUv; attribute vec4 iCol; attribute float iRot; varying vec2 vUv; varying vec4 vCol;
 void main(){ vUv = iUv.xy + uv * iUv.zw; vCol = iCol; float c = cos(iRot), s = sin(iRot); vec2 p = (position.xy + iBox.zw) * iBox.xy; p = vec2(p.x*c - p.y*s, p.x*s + p.y*c);
 ${flat ? 'vec4 mv = viewMatrix * vec4(iPos + vec3(p.x, 0., -p.y), 1.);' : 'vec4 mv = viewMatrix * vec4(iPos, 1.); mv.xy += p;'} gl_Position = projectionMatrix * mv; }`;
-const FS = `uniform sampler2D map; varying vec2 vUv; varying vec4 vCol; void main(){ vec4 t = texture2D(map, vUv); gl_FragColor = vec4(t.rgb * vCol.rgb * vCol.a, t.a * vCol.a); if (gl_FragColor.a < .004) discard;}`;
+const FS = `uniform sampler2D map; varying vec2 vUv; varying vec4 vCol; void main(){ vec4 t = texture2D(map, vUv, -.6); gl_FragColor = vec4(t.rgb * vCol.rgb * vCol.a, t.a * vCol.a); if (gl_FragColor.a < .004) discard;}`;
 const N = 17, c3 = new THREE.Color(), colors = new Map<string, THREE.Color>();
 /** Sprite colours stay in sRGB from canvas to screen. All quads of one layer in a single draw call. `flat` lies on the floor, otherwise it faces the camera. */
 export class Sprites {
