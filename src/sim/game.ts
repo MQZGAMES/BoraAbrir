@@ -8,19 +8,19 @@ export interface BizSave {
   open: boolean; done: string[]; paid: Record<string, number>; eq: Record<string, number>; team: Record<string, number>;
   stock: Record<string, Record<string, number>>; cash: Record<string, number>; rate: number; served: number; earned: number; branches: number; till: number; complete?: boolean;
 }
-export interface Mission { kind: 'serve' | 'sell' | 'earn' | 'build' | 'upgrade' | 'clean'; item?: string; need: number; got: number; stars: number; }
+export interface Mission { kind: 'serve' | 'sell' | 'earn' | 'build' | 'upgrade' | 'clean' | 'setup'; item?: string; need: number; got: number; stars: number; }
 export interface Save {
   v: 1; money: number; stars: number; level: number; xp: number; owner: Record<string, number>; perks: Record<string, number>; look: LookSave; owned: string[]; /** the player is inside `cur` or walking outside */ where: 'shop' | 'city';
   biz: Record<string, BizSave>; cur: string; stats: Partial<Record<Stat, number>>; ach: Record<string, number>; missions: Mission[]; tut: number; seen: number; played: number;
-  set: { music: number; sfx: number; haptic: boolean; quality: 'auto' | 'high' | 'low' }; ledger: { gross: number; cogs: number; wages: number; tips: number; invest: number };
+  set: { music: number; sfx: number; haptic: boolean; quality: 'auto' | 'high' | 'low' }; ledger: { gross: number; cogs: number; wages: number; tips: number; invest: number; rent: number };
 }
 const blank = (): BizSave => ({ open: false, done: [], paid: {}, eq: {}, team: {}, stock: {}, cash: {}, rate: 0, served: 0, earned: 0, branches: 0, till: 0, complete: false });
 export const newSave = (now = 0): Save => ({
   v: 1, money: 0, stars: 0, level: 1, xp: 0, owner: {}, perks: {}, look: newLook(), owned: [...FREE], where: 'shop', biz: Object.fromEntries(BUSINESSES.map((b, i) => [b.id, { ...blank(), open: i === 0 }])), cur: BUSINESSES[0].id,
-  stats: { opened: 1 }, ach: {}, missions: [], tut: 0, seen: now, played: 0, set: { music: .6, sfx: .8, haptic: true, quality: 'auto' }, ledger: { gross: 0, cogs: 0, wages: 0, tips: 0, invest: 0 },
+  stats: { opened: 1 }, ach: {}, missions: [], tut: 0, seen: now, played: 0, set: { music: .6, sfx: .8, haptic: true, quality: 'auto' }, ledger: { gross: 0, cogs: 0, wages: 0, tips: 0, invest: 0, rent: 0 },
 });
 const nums = (o: unknown): Record<string, number> => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^[\w:-]{1,40}$/.test(k) && Number.isFinite(v) && (v as number) >= 0)) as Record<string, number>;
-const KINDS = ['serve', 'sell', 'earn', 'build', 'upgrade', 'clean'];
+const KINDS = ['serve', 'sell', 'earn', 'build', 'upgrade', 'clean', 'setup'];
 /** Tolerates partial, old or damaged data: anything invalid falls back to the default. */
 export function readSave(raw: string | null, now = 0): Save {
   const d = newSave(now); if (!raw) return d;
@@ -32,7 +32,7 @@ export function readSave(raw: string | null, now = 0): Save {
     if (!Number.isFinite(out.level) || out.level < 1) out.level = 1;
     out.biz[BUSINESSES[0].id].open = true; if (!out.biz[out.cur]?.open) out.cur = BUSINESSES[0].id; out.where = out.where === 'city' ? 'city' : 'shop';
     out.missions = (Array.isArray(out.missions) ? out.missions : []).filter(m => m && KINDS.includes(m.kind) && (m.kind === 'sell' ? !!ITEMS[m.item!] : !m.item) && [m.need, m.got, m.stars].every(n => Number.isFinite(n) && n >= 0) && m.need > 0).slice(0, 3).map(({ kind, item, need, got, stars }) => ({ kind, item, need, got, stars }));
-    for (const k of ['owner', 'perks', 'stats', 'ach'] as const) out[k] = nums(out[k]) as never; const l = nums(out.ledger); for (const k of ['gross', 'cogs', 'wages', 'tips', 'invest'] as const) out.ledger[k] = l[k] ?? 0;
+    for (const k of ['owner', 'perks', 'stats', 'ach'] as const) out[k] = nums(out[k]) as never; const l = nums(out.ledger); for (const k of ['gross', 'cogs', 'wages', 'tips', 'invest', 'rent'] as const) out.ledger[k] = l[k] ?? 0;
     const own = new Set([...FREE, ...(Array.isArray(s.owned) ? s.owned : [])]); let look: unknown = s.look;
     for (const k of Array.isArray(s.skins) ? s.skins : []) for (const [, id] of LEGACY[k] ?? []) own.add(id); out.owned = [...own].filter(id => WEAR.some(w => w.id === id));
     if (old && s.skin && LEGACY[s.skin]) { const l = newLook(); look = LEGACY[s.skin].reduce((a, [, id, c]) => tryOn(a, id, c), l); } out.look = readLook(look, out.owned); out.stats.opened = Math.max(out.stats.opened ?? 0, BUSINESSES.filter(b => out.biz[b.id].open).length); if (old) { const n = BUSINESSES.filter(b => out.biz[b.id].done.includes('mgr')).length; if (n) out.stats.managers = n; }
@@ -83,11 +83,11 @@ export class Game {
     const d = this.def, b = this.b(), have = new Set(this.s.missions.map(m => m.kind + (m.item ?? ''))), p = b.done.length, r = this.rnd;
     const items = this.sellable(d.id), opts: Mission[] = [], m = (kind: Mission['kind'], need: number, stars = 1, item?: string) => opts.push({ kind, item, need: Math.round(need), got: 0, stars });
     m('serve', 8 + p * 2.5); for (const i of items) m('sell', 10 + p * 2.5, 1, i); m('earn', Math.max(60 * d.scale, this.income(d.id) * 2.2), 2);
-    if (p < d.unlocks.length - 1) m('build', p < 4 ? 1 : 2, p < 4 ? 1 : 2); if (p > 2) m('upgrade', 2); if (p > 6 && d.dirty) m('clean', 6, 2);
+    if (p < d.unlocks.length - 1) m('build', p < 4 ? 1 : 2, p < 4 ? 1 : 2); if (p > 2) m('upgrade', 2); if (p > 6 && d.dirty) m('clean', 6, 2); if (d.start.some(s => s.setup)) m('setup', p < 6 ? 3 : 6, p < 6 ? 1 : 2);
     const free = opts.filter(o => !have.has(o.kind + (o.item ?? ''))); if (free.length) this.s.missions.push(free[Math.floor(r() * free.length)]);
   }
   /** Swaps goals that cannot be finished in the current shop. Finished ones stay to be claimed. */
-  fitMissions() { const d = this.def, can = this.sellable(d.id), left = d.unlocks.length - this.b().done.length; this.s.missions = this.s.missions.filter(m => m.got >= m.need || !((m.item && !can.includes(m.item)) || (m.kind === 'clean' && !d.dirty) || (m.kind === 'build' && m.need - m.got > left))); for (let i = this.s.missions.length; i < 3; i++) this.addMission(); }
+  fitMissions() { const d = this.def, can = this.sellable(d.id), left = d.unlocks.length - this.b().done.length; this.s.missions = this.s.missions.filter(m => m.got >= m.need || !((m.item && !can.includes(m.item)) || (m.kind === 'clean' && !d.dirty) || (m.kind === 'setup' && !d.start.some(s => s.setup)) || (m.kind === 'build' && m.need - m.got > left))); for (let i = this.s.missions.length; i < 3; i++) this.addMission(); }
   progress(kind: Mission['kind'], n = 1, item?: string) { for (const m of this.s.missions) if (m.kind === kind && (!m.item || m.item === item) && m.got < m.need) { m.got = Math.min(m.need, m.got + n); if (m.got >= m.need) { this.notices.push({ t: 'mission', m }); } } }
   claim(i: number) { const m = this.s.missions[i]; if (!m || m.got < m.need) return null; this.s.missions.splice(i, 1); this.s.stars += m.stars; this.stat('missions'); this.addMission(); this.dirty = true; return m; }
 

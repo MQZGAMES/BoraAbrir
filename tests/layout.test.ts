@@ -19,7 +19,7 @@ describe.each(BUSINESSES.map(b => [b.id, b] as const))('layout of %s', (id, d) =
   });
   it('every product has a source and a place to be sold', () => {
     const st = [...d.start, ...d.unlocks.flatMap(u => u.add ? [u.add] : [])], out = new Set(st.map(s => s.make?.out)); for (const s of st) for (const i of [...Object.keys(s.make?.in ?? {}), ...(s.holds ?? [])]) if (i !== d.dirty) expect(out.has(i), `${s.id} uses ${i}`).toBe(true);
-    for (const o of out) if (o && ITEMS[o].raw) expect(st.some(s => s.make?.in?.[o]), `${o} is used`).toBe(true); else if (o && d.mode !== 'table') expect(st.some(s => s.holds?.includes(o)), `${o} is sold`).toBe(true);
+    for (const o of out) if (o && ITEMS[o].raw) expect(st.some(s => s.make?.in?.[o] || s.setup?.item === o), `${o} is used`).toBe(true); else if (o && d.mode !== 'table') expect(st.some(s => s.holds?.includes(o)), `${o} is sold`).toBe(true);
   });
   it('stations never overlap and stay inside the room', () => {
     const s = world(id, all); for (const a of s.stations) { expect(a.x0, a.id).toBeGreaterThanOrEqual(-.05); expect(a.x1, a.id).toBeLessThanOrEqual(s.W + .05); expect(a.z0, a.id).toBeGreaterThanOrEqual(-.05); for (const b of s.stations) if (a.id < b.id) expect(a.x0 < b.x1 - .01 && b.x0 < a.x1 - .01 && a.z0 < b.z1 - .01 && b.z0 < a.z1 - .01, `${a.id} × ${b.id}`).toBe(false); }

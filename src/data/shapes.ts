@@ -1,6 +1,7 @@
 /** Physical size of each station model and where products sit on it (local space, front = +z, origin on the floor). */
 export interface Pile { x: number; y: number; z: number; nx?: number; nz?: number; dx?: number; dz?: number; s?: number; }
-export interface Shape { foot: [number, number]; h: number; out?: Pile; in?: Pile[]; shelf?: { nx: number; rows: [number, number, number][]; w: number }; side?: boolean; label: string; }
+export interface Shape { foot: [number, number]; h: number; out?: Pile; in?: Pile[]; shelf?: { nx: number; rows: [number, number, number][]; w: number }; side?: boolean; label: string; /** where people sit, when it is not one on each side */ seats?: [number, number, number][]; /** centre and height of the table top, when it is not in the middle at .96 */ board?: [number, number, number]; }
+const PI = Math.PI;
 const top = (x: number, z = -.25, nz = 2, s = 1): Pile => ({ x, y: 1, z, nz, dz: .5, s });
 const pal: Pile = { x: -.45, y: .18, z: -.3, nx: 3, nz: 2, dx: .46, dz: .58 };
 const cook = (label: string, d = 1.6): Shape => ({ foot: [2, d], h: 1.5, out: top(.62), in: [{ x: .22, y: 1, z: .42, nx: 1, s: .8 }, { x: -.25, y: 1, z: .5, nx: 1, s: .8 }], label });
@@ -9,6 +10,9 @@ const counter = (label: string, d = 1.2): Shape => ({ foot: [3.2, d], h: 1.1, la
 export const SHAPES: Record<string, Shape> = {
   grill: cook('Chapa'), fryer: cook('Fritadeira'), sodamachine: cook('Refrigerador de bebidas'), frappestation: cook('Liquidificador', 1.4),
   dogcart: { ...cook('Carrinho de lanche', 1.4), foot: [2.2, 1.4], out: top(.66, -.1) }, pastelstand: cook('Tacho de pastel', 1.4), canamill: cook('Moenda de cana', 1.4), cartbar: { foot: [2.8, 1.1], h: 1.1, label: 'Balcão' }, plastictable: { foot: [1.3, 2.9], h: 1, label: 'Mesinha' },
+  kitrack: { foot: [2.1, 1.5], h: 1.9, out: { x: -.46, y: .42, z: .1, nx: 2, dx: .92 }, label: 'Depósito de praia' }, cococart: { ...cook('Carrinho de coco', 1.4), h: 2.2, out: top(.62, -.1) }, beachfryer: { ...cook('Fritadeira de porções'), h: 2.2 }, icechest: { foot: [1.6, 1.3], h: 1, out: { x: -.36, y: .74, z: -.2, nx: 2, nz: 2, dx: .72, dz: .5, s: .9 }, label: 'Caixa de gelo' },
+  fishpan: { ...cook('Tacho de peixe'), h: 2.2 }, shrimppan: { ...cook('Tacho de camarão'), h: 2.2 }, picolecart: { ...cook('Carrinho de picolé', 1.4), h: 1.9, out: top(.55, -.1) },
+  beachset: { foot: [2.7, 1.8], h: 2.3, board: [0, .58, .05], seats: [[-.84, -.05, 0], [.84, -.05, 0]], label: 'Guarda-sol' }, beachset4: { foot: [3.4, 2.9], h: 2.6, board: [0, .58, .62], seats: [[-.62, -.5, 0], [.62, -.5, 0], [-1.28, .72, PI / 2], [1.28, .72, -PI / 2]], label: 'Guarda-sol família' },
   pallet: { foot: [1.6, 1.5], h: .8, out: pal, label: 'Estoque' },
   mixer: { ...cook('Batedeira'), in: [{ x: .28, y: 1, z: -.4, nz: 1, s: .8 }], out: { x: .7, y: 1, z: .1, nz: 2, dz: .5, s: .9 } },
   cakestation: { ...cook('Confeitaria'), in: [{ x: .25, y: 1, z: .35, s: .75 }], out: { x: .68, y: 1, z: -.02, nz: 1, s: .9 } },

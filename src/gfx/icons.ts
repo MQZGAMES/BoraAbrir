@@ -5,6 +5,8 @@ import { Crowd, type Look } from './characters';
 
 /** Zoom, position and turn of a portrait. */
 export interface Frame { s: number; y: number; x?: number; yaw?: number; }
+/** Items that are clearer as what they become. */
+const AS: Record<string, string> = { kit: 'beachset@0' };
 /** Renders 3D models into small transparent pictures: order bubbles and menus always match what is on the shelves. */
 export class Icons {
   private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-.5, .5, .5, -.5, -20, 20); private urls = new Map<string, string>(); private mesh: THREE.Mesh; private spin = new THREE.Group();
@@ -23,7 +25,7 @@ export class Icons {
   cached(key: string) { return this.faces.get(key); }
   face(key: string, look: Look, full: boolean | Frame = false, size = 176) { let u = this.faces.get(key); if (!u) { const c = document.createElement('canvas'); c.width = c.height = size; this.portrait(look, c.getContext('2d')!, 0, 0, size, full); this.faces.set(key, u = c.toDataURL()); } return u; }
   draw(id: string, ctx: CanvasRenderingContext2D, x: number, y: number, size: number, yaw = .62, pitch = .55) {
-    const g = model(id), b = g.boundingBox!, s = b.getSize(new THREE.Vector3());
+    const g = model(AS[id] ?? id), b = g.boundingBox!, s = b.getSize(new THREE.Vector3());
     this.mesh.geometry = g; this.mesh.position.copy(b.getCenter(new THREE.Vector3())).negate(); this.spin.rotation.set(pitch, yaw, 0, 'XYZ'); const w = s.x * Math.cos(yaw) + s.z * Math.sin(yaw), h = s.y * Math.cos(pitch) + (s.x * Math.sin(yaw) + s.z * Math.cos(yaw)) * Math.sin(pitch); this.spin.scale.setScalar(.93 / Math.max(w, h));
     this.shoot(ctx, x, y, size);
   }

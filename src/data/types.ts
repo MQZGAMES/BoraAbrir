@@ -32,6 +32,8 @@ export interface StationDef {
   seats?: 2 | 4;
   /** queue of vehicles on the street instead of people */
   vehicle?: 'car' | 'moto';
+  /** Place that only takes customers after this item is brought to it (chairs and parasol on the sand). It is folded after `lasts` customers; each one pays the price of the item as rent. */
+  setup?: { item: string; lasts: number };
   /** works without an attendant */
   auto?: boolean;
   /** direction of the queue relative to the customer side */
@@ -43,7 +45,7 @@ export interface UnlockDef {
   add?: StationDef; hire?: HireDef; grow?: number;
 }
 export interface Theme {
-  floorA: string; floorB: string; floor: 'check' | 'wood' | 'tile' | 'herring'; kitchenA: string; kitchenB: string; kitchenZ: number;
+  floorA: string; floorB: string; floor: 'check' | 'wood' | 'tile' | 'herring' | 'sand'; kitchenA: string; kitchenB: string; kitchenZ: number;
   wall: string; wallLow: string; trim: string; accent: string; accent2: string; sky: string; ground: string; uniform: string; hat: string; counter: string;
   lamp: 'lamp' | 'lampwood'; /** furniture style */ set: 'diner' | 'wood' | 'tratto' | 'fine'; tempo: number; key: number;
 }
@@ -57,5 +59,6 @@ export interface BusinessDef {
   roles: Partial<Record<Role, string>>;
   start: StationDef[]; unlocks: UnlockDef[]; decor: DecorDef[];
   challenge: string;
-  /** no walls: pavement, trees and the street all around */ outdoor?: boolean;
+  /** no walls: pavement, trees and the street all around, or the sand with the sea in front */ outdoor?: 'street' | 'beach';
+  /** table service: chance that a seated customer orders once more before paying */ again?: number;
 }

@@ -3,7 +3,7 @@ const dog = (id: string, x: number): StationDef => ({ id, kind: 'producer', mode
 const table = (id: string, x: number, z: number): StationDef => ({ id, kind: 'table', model: 'plastictable', x, z, seats: 2 });
 /** The first business: a snack cart on the square, open air, short and cheap. It teaches the whole loop and pays for the first real shop. */
 export const cart: BusinessDef = {
-  id: 'cart', name: 'Dogão da Praça', kind: 'Carrinho de lanche', emoji: '🌭', tagline: 'Onde tudo começa', challenge: 'Carrinho, pastel e caldo de cana na calçada', mode: 'counter', scale: .6, open: 0, outdoor: true,
+  id: 'cart', name: 'Dogão da Praça', kind: 'Carrinho de lanche', emoji: '🌭', tagline: 'Onde tudo começa', challenge: 'Carrinho, pastel e caldo de cana na calçada', mode: 'counter', scale: .6, open: 0, outdoor: 'street',
   width: 10, depth: 10, door: 5.6, spawn: 4, dirty: 'trash',
   theme: { floorA: '#f3e6cf', floorB: '#e7d3b4', floor: 'tile', kitchenA: '#e2d5c1', kitchenB: '#d3c3a9', kitchenZ: 3.2, wall: '#ffd9a8', wallLow: '#ff8f2e', trim: '#fff8ee', accent: '#ff8f2e', accent2: '#ffcb3d', sky: '#8fd8f7', ground: '#93cf66', uniform: '#ff8f2e', hat: 'cap', counter: '#ff8f2e', lamp: 'lamp', set: 'diner', tempo: 100, key: 2 },
   roles: { cashier: 'Atendente', runner: 'Ajudante', cleaner: 'Gari', cook: 'Chapeiro', manager: 'Gerente' },
