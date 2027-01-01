@@ -9,7 +9,7 @@
 ## O que tem no jogo
 
 - **Cidade aberta:** praça, comércio, casas, praia, carros e moradores. Você anda por ela, entra nas suas lojas a pé e vê cada terreno virar loja quando compra. Minimapa e mapa com rota para qualquer lugar.
-- **Sete negócios, cada um com a própria mecânica, comprados na ordem que você quiser:** carrinho de lanche (o primeiro, já é seu), hamburgueria (fila e balcão, drive-thru), padaria (farinha → massa → forno, com aroma que atrai clientes), mercado (estoque que chega de caminhão, autoatendimento), cafeteria (serviço de mesa e louça), pizzaria (linha de quatro etapas e entrega de moto) e restaurante (pratos que voltam para a pia e clientes VIP).
+- **Oito negócios, cada um com a própria mecânica, comprados na ordem que você quiser:** carrinho de lanche (o primeiro, já é seu), hamburgueria (fila e balcão, drive-thru), barraca de praia (cadeiras e guarda-sol para montar, porções na areia e aluguel do lugar), padaria (farinha → massa → forno, com aroma que atrai clientes), mercado (estoque que chega de caminhão, autoatendimento), cafeteria (serviço de mesa e louça), pizzaria (linha de quatro etapas e entrega de moto) e restaurante (pratos que voltam para a pia e clientes VIP).
 - **Controle direto:** arraste em qualquer lugar da tela (ou use WASD/setas). Não há botão de ação: chegar perto pega, entrega, atende, limpa e recolhe o dinheiro. Roda do mouse ou pinça aproximam a câmera.
 - **Equipe com IA:** caixas, cozinheiros, repositores, garçons e auxiliares de limpeza acham o caminho, dividem tarefas sem repetir, percebem o que está faltando e desviam uns dos outros.
 - **Gerente:** sem ele, o lucro espera no caixa de cada loja até você passar por lá (até 2 h com você longe). Com ele, o dinheiro de todas cai direto na conta, mesmo com o jogo fechado.
@@ -25,7 +25,7 @@
 ```bash
 npm install
 npm run dev       # http://localhost:5173
-npm test          # regras, mapas, save e robôs que jogam os sete negócios
+npm test          # regras, mapas, save e robôs que jogam os oito negócios
 npm run build     # dist/
 ```
 
@@ -37,7 +37,7 @@ O push na `main` testa, compila e publica no GitHub Pages (`.github/workflows/pa
 | --- | --- |
 | `src/data/` | Tudo o que é conteúdo: produtos, negócios, a cidade (`city.ts`), melhorias, conquistas, guarda-roupa (`wardrobe.ts`). |
 | `src/sim/` | A simulação, sem nada de tela: `sim.ts` (uma loja em funcionamento), `game.ts` (progresso, dinheiro, missões, save), `city.ts` (a cidade em movimento), `grid.ts` (caminhos). |
-| `src/gfx/` | O que se vê: `stage.ts` (câmera, luz, qualidade automática), `models.ts` e `builder.ts` (modelos), `characters.ts`, `room.ts` e `view.ts` (loja), `cityscape.ts` e `cityview.ts` (cidade), `studio.ts` (provador). |
+| `src/gfx/` | O que se vê: `stage.ts` (câmera, luz, qualidade automática), `models.ts` e `builder.ts` (modelos), `characters.ts`, `room.ts` e `view.ts` (loja), `beach.ts`, `beachscene.ts` e `shore.ts` (praia), `cityscape.ts` e `cityview.ts` (cidade), `studio.ts` (provador). |
 | `src/ui/` | Painéis, HUD, mapa (`map.ts`) e loja de roupas (`boutique.ts`) em HTML/CSS. |
 | `src/guide.ts` | A seta do tutorial: calcula a ação mais útil em qualquer negócio. |
 | `src/audio.ts` | Música e efeitos sintetizados na hora; não há arquivo de áudio. |

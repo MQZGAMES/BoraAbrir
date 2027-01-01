@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Builder, build, T } from './builder';
 import { kit } from './assets';
 import { PAL } from './palette';
+import { BEACH_DECOR, BEACH_EQUIP, BEACH_ITEMS } from './beach';
 import { STREET_DECOR, STREET_EQUIP, STREET_ITEMS } from './street';
 
 export { PAL };
@@ -172,8 +173,8 @@ const DECOR: Record<string, F> = {
   arrow: b => b.cyl(.13, .13, .42, P.yellow, { y: .5 }, .05, 16).cyl(.02, .34, .5, P.yellow, {}, .03, 20),
 };
 
-Object.assign(ITEMS, STREET_ITEMS); Object.assign(EQUIP, STREET_EQUIP);
-const REG: Record<string, F> = { ...ITEMS, ...EQUIP, ...DECOR, ...STREET_DECOR };
+Object.assign(ITEMS, STREET_ITEMS, BEACH_ITEMS); Object.assign(EQUIP, STREET_EQUIP, BEACH_EQUIP);
+const REG: Record<string, F> = { ...ITEMS, ...EQUIP, ...DECOR, ...STREET_DECOR, ...BEACH_DECOR };
 const cache = new Map<string, THREE.BufferGeometry>();
 /** Geometry by id, with an optional variant after '@' (colour or furniture style): a hand-modelled piece ('pizzaoven') or a kit piece ('r:oven'). Cached. */
 export function model(id: string): THREE.BufferGeometry {
@@ -190,4 +191,4 @@ export function lite(id: string, n: number): THREE.BufferGeometry {
   out.setIndex(idx); liteCache.set(key, out); return out;
 }
 export const hasModel = (id: string) => id in REG;
-export const gallery = (set: string): [string, THREE.BufferGeometry][] => set === 'comp' ? ['pallet', 'donutfryer', 'tabletratto', 'counter3@#e8483f', 'window3@#37874a', 'cakecase', 'table@diner', 'table@wood', 'table@tratto', 'table@fine', 'table4@diner', 'table4@fine', 'bakeoven', 'pizzaoven', 'cheesefridge', 'roastoven', 'chefstove', 'stewstove', 'sink', 'grinder'].map(k => [k, model(k)]) : Object.keys(set === 'street' ? { ...STREET_ITEMS, ...STREET_EQUIP, ...STREET_DECOR } : set === 'items' ? ITEMS : set === 'equip' ? EQUIP : DECOR).map(k => [k, model(k)]);
+export const gallery = (set: string): [string, THREE.BufferGeometry][] => set === 'comp' ? ['pallet', 'donutfryer', 'tabletratto', 'counter3@#e8483f', 'window3@#37874a', 'cakecase', 'table@diner', 'table@wood', 'table@tratto', 'table@fine', 'table4@diner', 'table4@fine', 'bakeoven', 'pizzaoven', 'cheesefridge', 'roastoven', 'chefstove', 'stewstove', 'sink', 'grinder'].map(k => [k, model(k)]) : Object.keys(set === 'beach' ? { ...BEACH_ITEMS, ...BEACH_EQUIP, ...BEACH_DECOR } : set === 'street' ? { ...STREET_ITEMS, ...STREET_EQUIP, ...STREET_DECOR } : set === 'items' ? ITEMS : set === 'equip' ? EQUIP : DECOR).map(k => [k, model(k)]);

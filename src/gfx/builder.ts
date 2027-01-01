@@ -46,6 +46,8 @@ export class Builder {
     return this.geo(memo(`c${rb},${rt},${h},${b},${seg}`, () => lathe([[0, 0], [rb - b, 0], [rb - b * .3, b * .3], [rb, b], [rt, h - b], [rt - b * .3, h - b * .3], [rt - b, h], [0, h]], seg)), color, t, false, top);
   }
   ball(r: number, color: Col, t: T = {}, w = 16, h = 12) { return this.geo(memo(`s${r},${w},${h}`, () => new THREE.SphereGeometry(r, w, h)), color, t); }
+  /** Plain post with flat ends: a third of the faces of `cyl`, for things that appear by the dozen. */
+  rod(rb: number, rt: number, h: number, color: Col, t: T = {}, seg = 7) { return this.geo(memo(`r${rb},${rt},${h},${seg}`, () => new THREE.CylinderGeometry(rt, rb, h, seg).translate(0, h / 2, 0)), color, t); }
   cap(r: number, len: number, color: Col, t: T = {}, seg = 12) { return this.geo(memo(`k${r},${len},${seg}`, () => new THREE.CapsuleGeometry(r, len, 3, seg)), color, t); }
   ring(r: number, tube: number, color: Col, t: T = {}, arc = Math.PI * 2, seg = 24) { return this.geo(memo(`t${r},${tube},${arc},${seg}`, () => new THREE.TorusGeometry(r, tube, 8, seg, arc)), color, t); }
   lathe(pts: [number, number][], color: Col, t: T = {}, seg = 20, top?: Col) { return this.geo(memo('l' + JSON.stringify(pts) + seg, () => lathe(pts, seg)), color, t, false, top); }

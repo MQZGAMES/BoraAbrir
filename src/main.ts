@@ -55,8 +55,8 @@ async function start() {
   const hear = (sim: Sim, e: Ev) => {
     switch (e.e) {
       case 'gain': sound.sfx('cash', Math.log10(1 + e.n / sim.def.scale) * 2.4); ui.bump(); break; case 'built': sound.sfx('built'); buzz([12, 40, 20]); quiet = 0; if (s.tut < 2 && s.biz[s.cur].done.length >= 2) s.tut = 2; break; case 'grow': sound.sfx('grow'); break; case 'sfx': if (near(sim, e)) { const n = performance.now(); if (n - pickT > 420) pick = 0; pickT = n; sound.sfx(e.s, Math.min(9, pick++)); } break;
-      case 'rush': sound.energy(e.on ? 2 : 1); if (e.on) { sound.sfx('rush'); } break; case 'truck': sound.sfx('truck'); break; case 'pay': sound.sfx('pay', Math.floor(e.pad.paid / e.pad.need * 14)); break; case 'full': sound.sfx('full'); break; case 'batch': if (near(sim, e.st)) sound.sfx('batch'); break; case 'vip': sound.sfx('vip'); ui.toast(ui.vip, 'Cliente VIP na loja!', 'Paga muito mais e deixa uma estrela', 't-purple'); break;
-      case 'bank': if (e.n >= 1) ui.bump(); break; case 'exit': sound.sfx('open'); host.toCity(); break;
+      case 'rush': sound.energy(e.on ? 2 : 1); if (e.on) { sound.sfx('rush'); } break; case 'truck': sound.sfx('truck'); break; case 'pay': sound.sfx('pay', Math.floor(e.pad.paid / e.pad.need * 14)); break; case 'full': sound.sfx('full'); break; case 'batch': if (near(sim, e.st)) sound.sfx('batch'); break; case 'vip': sound.sfx('vip'); ui.toast(ui.vip, 'Cliente VIP chegou!', 'Paga muito mais e deixa uma estrela', 't-purple'); break;
+      case 'setup': if (e.on) { sound.sfx('wear'); if (near(sim, e.st)) buzz(14); } break; case 'bank': if (e.n >= 1) ui.bump(); break; case 'exit': sound.sfx('open'); host.toCity(); break;
     }
   };
   const street = (e: CityEv) => { if (e.e === 'enter') { sound.sfx('open'); host.go(e.id); } if (e.e === 'till') { sound.sfx('cash', 5); ui.bump(); buzz(12); } if (e.e === 'honk') sound.sfx('truck'); if (e.e === 'bump') { sound.sfx('full'); buzz(25); } };

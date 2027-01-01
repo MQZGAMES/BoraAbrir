@@ -20,7 +20,7 @@ Copie o que tiver o atendimento mais parecido e mude os dados:
 | --- | --- | --- |
 | `counter` | Entra na fila do balcão, depois senta | `cart.ts`, `burger.ts`, `pizza.ts` |
 | `shelf` | Pega nas prateleiras e paga no caixa | `bakery.ts`, `market.ts` |
-| `table` | Senta e espera ser servido | `cafe.ts`, `restaurant.ts` |
+| `table` | Senta e espera ser servido | `cafe.ts`, `restaurant.ts`, `beach.ts` |
 
 Campos que mais importam (todos comentados em `src/data/types.ts`):
 
@@ -30,12 +30,15 @@ Campos que mais importam (todos comentados em `src/data/types.ts`):
 - `unlocks`: as obras. `after` diz quais vêm antes; cada uma pode acrescentar um equipamento (`add`), contratar (`hire`) ou ampliar (`grow`).
 - `make`: a receita de um equipamento (`in` → `out`, tempo e capacidade). `truck` recebe por caminhão, `aroma` atrai clientes, `regen` evita que a loja trave sem insumo.
 - `dirty`: sujeira deixada na mesa. Se um equipamento consome esse item, ela vira louça para lavar; senão vai para a lixeira.
+- `setup` (numa mesa): o lugar só recebe cliente depois que alguém leva até ele o item indicado, e vale por `lasts` visitas. O preço do item é cobrado de cada cliente como aluguel. O desenho do lugar ainda fechado é o modelo com `_off` no fim do nome.
+- `again`: chance de o cliente já servido pedir mais uma vez (no máximo duas).
+- `outdoor`: loja sem paredes, na calçada (`'street'`) ou na areia (`'beach'`, com piso `'sand'`).
 
 Medidas: 1 unidade = 1 metro. `x` cresce para a direita, `z` em direção à rua. `rot` é em quartos de volta.
 
 ## 4. Registrar
 
-Acrescente o negócio em `src/data/businesses/index.ts` (a lista define só a ordem de exibição; o jogador compra na ordem que quiser) e dê a ele um lote em `LOTS`, em `src/data/city.ts`: esquerda, direita e fileira da rua. A placa de venda, a fachada nas cores do tema, a porta e o ponto no mapa saem daí; as casas vizinhas se ajustam sozinhas.
+Acrescente o negócio em `src/data/businesses/index.ts` (a lista define só a ordem de exibição; o jogador compra na ordem que quiser) e dê a ele um lote em `LOTS`, em `src/data/city.ts`: esquerda, direita e fileira da rua (`sand: true` põe o lote na areia da praia). A placa de venda, a fachada nas cores do tema, a porta e o ponto no mapa saem daí; as casas vizinhas se ajustam sozinhas.
 
 ## 5. Conferir
 

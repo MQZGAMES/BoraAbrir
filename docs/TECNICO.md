@@ -31,7 +31,13 @@ O jogo e as miniaturas usam o mesmo `WebGLRenderer`. Miniaturas são desenhadas 
 - **Caminhos:** A* em malha de 0,5 m (`grid.ts`), com custo extra em cima das filas para ninguém atravessá-las. Quem fica preso recalcula; quem não tem saída é retirado sem travar a loja.
 - **Tarefas:** cada funcionário escolhe pela falta (prateleira vazia vale mais), distância e se alguém já está a caminho. O que foi reservado não é disputado.
 - **Procura:** cliente não pede o que a loja ainda não faz, e, nas lojas de prateleira, um produto em falta não acumula mais de três pessoas esperando.
-- **Sem beco sem saída:** nenhum processo depende de dinheiro para continuar; estação seca se recupera devagar (`regen`), a lixeira aceita qualquer carga e as obras só gastam quando o jogador para em cima da marca.
+- **Sem beco sem saída:** nenhum processo depende de dinheiro para continuar; estação seca se recupera devagar (`regen`), a lixeira aceita qualquer carga, lugar de praia fechado não recebe cliente até ser montado e as obras só gastam quando o jogador para em cima da marca.
+
+## Praia
+
+- O mar, a espuma e a areia ficam em `gfx/shore.ts` e servem à cidade e à barraca. As ondas são um só plano com textura que se repete: não há simulação de água.
+- Cada lugar guarda no estoque quantas visitas ainda cabem. Quando a última pessoa levanta, ele fecha, o gari limpa e um ajudante leva outro conjunto.
+- O aluguel entra em `ledger.rent`, separado das vendas, e não tem custo de ingrediente.
 
 ## Progresso e save
 
@@ -58,6 +64,7 @@ O relógio do aparelho define o lucro com o jogo fechado, com limite de horas. N
 | `layout.test.ts` | Nada sobreposto e tudo alcançável em cada etapa de cada mapa |
 | `save.test.ts` | Gravar, restaurar, save danificado, lucro offline, missões |
 | `play-*.test.ts` | Um robô completa cada negócio com três sementes, sem espera longa; loja completa anda sozinha |
+| `beach.test.ts` | Montar e fechar os lugares, aluguel, pedido repetido e o que fica guardado no save |
 | `campaign.test.ts` | O jogo inteiro num só save, do carrinho ao último negócio |
 | `city.test.ts` | Lotes sem sobreposição, todas as portas alcançáveis a pé, ninguém atravessa parede, trânsito sem batida, caixa e gerente |
 

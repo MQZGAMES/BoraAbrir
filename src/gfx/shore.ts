@@ -1,0 +1,23 @@
+import * as THREE from 'three';
+import { canvas, reseed, rnd, texture, tile } from './room';
+
+/** Painted grounds of the seaside and the moving water, shared by the town and the beach stall. */
+const PI = Math.PI;
+/** Portuguese pavement with the black waves of the seaside. */
+export const wavesTile = (repeat: [number, number] = [1, 1]) => tile(256, 256, g => { g.fillStyle = '#f6efe4'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#5a5866'; for (let k = 0; k < 2; k++) { const y = k * 128 + 40, a = 26; g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= 256; x += 4) g.lineTo(x, y + Math.sin(x / 256 * PI * 2 + k * PI) * a); for (let x = 256; x >= 0; x -= 4) g.lineTo(x, y + 46 + Math.sin(x / 256 * PI * 2 + k * PI) * a); g.fill(); } g.strokeStyle = 'rgba(120,105,95,.16)'; g.lineWidth = 1.2; for (let i = 0; i <= 256; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); } }, repeat);
+export const sandTile = (repeat: [number, number] = [1, 1]) => tile(256, 256, g => { g.fillStyle = '#f7dfa9'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 420; i++) { g.fillStyle = rnd() < .5 ? 'rgba(255,248,220,.5)' : 'rgba(205,160,95,.22)'; g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 1 + rnd() * 1.8, 0, 7); g.fill(); } g.strokeStyle = 'rgba(214,172,108,.28)'; g.lineWidth = 3; for (let i = 0; i < 9; i++) { const x = rnd() * 200, y = 14 + i * 27; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 24, y - 9, x + 50, y); g.stroke(); } }, repeat);
+function seaTex(len: number) { const [c, g] = canvas(512, 1024); const k = g.createLinearGradient(0, 0, 0, 1024); k.addColorStop(0, 'rgba(150,236,226,.0)'); k.addColorStop(.035, 'rgba(142,234,226,.75)'); k.addColorStop(.12, 'rgba(92,214,224,1)'); k.addColorStop(.42, 'rgba(56,176,222,1)'); k.addColorStop(1, 'rgba(44,138,206,1)'); g.fillStyle = k; g.fillRect(0, 0, 512, 1024); g.lineCap = 'round'; reseed(31); for (let i = 0; i < 230; i++) { const x = rnd() * 512, y = 60 + rnd() * 950, w = 14 + rnd() * 34; g.strokeStyle = `rgba(255,255,255,${.16 + rnd() * .26})`; g.lineWidth = 2.4; for (const o of [-512, 0, 512]) { g.beginPath(); g.moveTo(x + o, y); g.quadraticCurveTo(x + o + w / 2, y - 7, x + o + w, y); g.stroke(); } } const t = texture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(len / 15, 1); return t; }
+function foamTex(len: number) { const [c, g] = canvas(1024, 64); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.moveTo(0, 30); for (let x = 0; x <= 1024; x += 8) g.lineTo(x, 22 + Math.sin(x / 1024 * PI * 4) * 9 + Math.sin(x / 1024 * PI * 14) * 4); for (let x = 1024; x >= 0; x -= 8) g.lineTo(x, 38 + Math.sin(x / 1024 * PI * 4 + .5) * 8 + Math.sin(x / 1024 * PI * 22) * 3); g.fill(); const t = texture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.x = len / 17; return t; }
+function wetTex() { const [c, g] = canvas(8, 128), k = g.createLinearGradient(0, 0, 0, 128); k.addColorStop(0, 'rgba(206,164,104,0)'); k.addColorStop(.5, 'rgba(206,164,104,.55)'); k.addColorStop(1, 'rgba(190,150,98,.75)'); g.fillStyle = k; g.fillRect(0, 0, 8, 128); return texture(c); }
+
+/** Wet sand, sea and two lines of foam that come and go. `edge` is the z where the water starts. */
+export class Shore {
+  group = new THREE.Group(); private sea: THREE.Mesh; private foam: THREE.Mesh[] = [];
+  constructor(x0: number, x1: number, private edge: number, wet = 0) {
+    const w = x1 - x0, mid = (x0 + x1) / 2, flat = (d: number) => new THREE.PlaneGeometry(w, d).rotateX(-PI / 2);
+    if (wet) { const m = new THREE.Mesh(flat(wet + 1.2), new THREE.MeshStandardMaterial({ map: wetTex(), transparent: true, depthWrite: false, roughness: .35 })); m.position.set(mid, .006, edge + 1.2 - (wet + 1.2) / 2); m.receiveShadow = true; this.group.add(m); }
+    this.sea = new THREE.Mesh(flat(60), new THREE.MeshStandardMaterial({ map: seaTex(w), transparent: true, depthWrite: false, roughness: .32 })); this.sea.position.set(mid, wet ? .01 : 0, edge + 30 - .6); this.sea.receiveShadow = true; this.sea.renderOrder = wet ? 1 : 0; this.group.add(this.sea);
+    for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(flat(1.1), new THREE.MeshBasicMaterial({ map: foamTex(w), transparent: true, depthWrite: false, toneMapped: false })); m.position.set(mid, .014 + i * .006, edge); m.renderOrder = wet ? 2 : 1; this.foam.push(m); this.group.add(m); }
+  }
+  update(T: number) { const m = (this.sea.material as THREE.MeshStandardMaterial).map!; m.offset.x = (T * .012) % 1; this.foam.forEach((f, i) => { const s = Math.sin(T * .55 + i * 2.2); f.position.z = this.edge - .1 + i * 1.1 - s * .75; const k = f.material as THREE.MeshBasicMaterial; k.opacity = .5 + .4 * Math.cos(T * .55 + i * 2.2); k.map!.offset.x = T * .004 * (i ? -1 : 1); }); }
+}

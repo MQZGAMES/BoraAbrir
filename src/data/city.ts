@@ -1,7 +1,7 @@
 /** The town: one street grid, three blocks wide and three rows deep, with the beach at the end. Everything is described here; the simulation, the 3D scene and the map read the same numbers. */
 export interface Rect { x0: number; z0: number; x1: number; z1: number; }
 /** A place the player can walk up to. Every front faces the street at +z. */
-export interface Lot extends Rect { id: string; /** x of the door */ door: number; /** z of the façade */ front: number; /** open-air stall on the square */ plaza?: boolean; }
+export interface Lot extends Rect { id: string; /** x of the door */ door: number; /** z of the façade */ front: number; /** open-air stall, away from the rows of buildings */ plaza?: boolean; /** stands on the beach */ sand?: boolean; }
 export interface Prop { m: string; x: number; z: number; ry?: number; s?: number; y?: number; /** radius of the obstacle; omit for scenery you can walk over */ r?: number; }
 export interface House extends Rect { floors: number; wall: string; roof: string; door: string; style: number; }
 
@@ -15,6 +15,7 @@ const lot = (id: string, x0: number, x1: number, row: number, deep = 7): Lot => 
 export const LOTS: Lot[] = [
   { id: 'cart', x0: 50.4, x1: 56.2, z0: 28.6, z1: 30.2, door: 52, front: 30.2, plaza: true },
   lot('burger', 15.6, 27.6, 1), lot('bakery', 36.4, 47.4, 2), lot('market', 5, 19, 0), lot('cafe', 69, 80, 2), lot('pizza', 47.4, 59.4, 0), lot('restaurant', 72, 87, 0), lot(BOUTIQUE, 68.6, 80.6, 1),
+  { id: 'beach', x0: 44, x1: 53, z0: 65.6, z1: 68.6, door: 48.5, front: 68.6, plaza: true, sand: true },
 ];
 export const lotById = (id: string) => LOTS.find(l => l.id === id)!;
 /** Where the player appears when leaving a place. */
@@ -48,7 +49,7 @@ export const PROPS: Prop[] = [];
   p('goal', COURT.x0 + .5, 49, undefined, Math.PI / 2); p('goal', COURT.x1 - .5, 49, undefined, -Math.PI / 2);
   // seaside
   for (let x = 3.4, i = 0; x < W; x += 7.1, i++) p('palm', x, SAND - .55, .24, i * 1.7, .9 + (i % 3) * .08); for (const x of [13.8, 42, 84.5]) p('bench', x, 64.1, .6, 0); p('kiosk', 24.5, 67.2, 1.5); p('kiosk', 74.5, 67.2, 1.5);
-  for (const [x, z, i] of [[7, 69, 0], [13.5, 70.6, 1], [34, 69.4, 2], [39.5, 71, 0], [47.5, 69, 1], [54, 70.7, 2], [61, 69.1, 0], [84, 69.6, 1], [89.5, 70.9, 2]] as const) { p('parasol', x, z, .12, i, 1); p('towel' + i, x + 1.35, z + .3, undefined, .2 * (i - 1)); p('beachchair', x - 1.25, z + .25, .45, .15); } p('surfboards', 29.3, 68.4, .6); p('surfboards', 79.6, 68.2, .6, .3); p('volley', 18.8, 70.2); p('sandcastle', 51, 71.6); p('boat', 66.6, 71.2, 1.2, .5);
+  for (const [x, z, i] of [[7, 69, 0], [13.5, 70.6, 1], [34, 69.4, 2], [39.5, 71, 0], [56.6, 70.9, 2], [61, 69.1, 0], [84, 69.6, 1], [89.5, 70.9, 2]] as const) { p('parasol', x, z, .12, i, 1); p('towel' + i, x + 1.35, z + .3, undefined, .2 * (i - 1)); p('beachchair', x - 1.25, z + .25, .45, .15); } p('surfboards', 29.3, 68.4, .6); p('surfboards', 79.6, 68.2, .6, .3); p('volley', 18.8, 70.2); p('sandcastle', 44.4, 71.8); p('boat', 66.6, 71.2, 1.2, .5);
   for (const a of AVES) for (const f of FRONTS) { p('trafficlight', a - 3, f + ROAD.to + .6, .12, Math.PI / 2); p('trafficlight', a + 3, f + ROAD.from - .6, .12, 0); } p('busstop', 21.9, 23.15, undefined, Math.PI); p('c:firehydrant', 46.4, 15.6, .2, 0, 2.4); p('c:firehydrant', 88, 35.6, .2, 0, 2.4); p('c:firehydrant', 24, 55.6, .2, 0, 2.4); p('mailbox', 61, 24.2, .25); p('mailbox', 28.8, 44.3, .25);
 }
 export const SOLIDS: Rect[] = [
