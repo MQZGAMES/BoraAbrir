@@ -18,7 +18,13 @@ data  →  sim  →  gfx / ui / audio
 
 ## Personagem e roupas
 
-Cada peça é uma linha em `data/wardrobe.ts`: lugar do corpo, preço, cores e as partes 3D que usa. `readLook` valida o que vem do save. O provador trabalha numa cópia do visual: sair sem pagar descarta a prova.
+Cada peça é uma linha em `data/wardrobe.ts`: lugar do corpo, preço, cores e as partes 3D que usa. `readLook` valida o que vem do save. O provador trabalha numa cópia do visual: sair sem pagar descarta a prova. `cut` (`'m'` ou `'f'`) só muda a ordem na vitrine: nada fica bloqueado para ninguém.
+
+Rostos e barbas ficam em `gfx/faces.ts`: cada rosto junta formato de cabeça, olhos, sobrancelhas e boca, e a barba é moldada no formato do queixo. Roupas, cortes de cabelo e acessórios ficam em `gfx/outfit.ts`. Um teste confere que toda opção da loja tem a sua parte 3D.
+
+## Sem piscadas
+
+O jogo e as miniaturas usam o mesmo `WebGLRenderer`. Miniaturas são desenhadas antes do quadro do jogo, e mudança de tamanho ou de qualidade só vale no início do próximo desenho, para a tela nunca aparecer vazia entre um e outro.
 
 ## Equipe e clientes
 

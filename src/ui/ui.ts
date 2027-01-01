@@ -39,6 +39,9 @@ export class UI {
   }
   private held = false; get g() { return this.h.game; } get blocked() { return !!this.sheet || this.open; }
 
+  /** Once per frame, before the scene is drawn. */
+  pictures() { this.btq?.pump(); }
+
   /* ───── HUD ───── */
   tick(dt: number) {
     if (this.btq) { if (this.h.studio) this.btq.tick(); else { this.btq.close(); this.btq = null; } } const g = this.g, d = g.s.money - this.shown; if (Math.abs(d) > .5) { this.shown += d * Math.min(1, dt * 11); if (Math.abs(g.s.money - this.shown) < 1) this.shown = g.s.money; this.text('.mo b', fmt(this.shown)); } const s = g.s, { sim, city } = this.h, at = sim ? 'shop' : city ? 'city' : 'studio'; if (city) this.mini.update(city.player.x, city.player.z, city.player.yaw, id => city.isOpen(id)); if (this.root.dataset.at !== at) { this.root.dataset.at = at; this.goalId = ''; this.slow = 0; } if (at === 'studio' || (this.slow -= dt) > 0) return; this.slow = .2;
@@ -54,9 +57,9 @@ export class UI {
   /** Card of the place the player is standing next to in the city: enter, buy it or hire its manager. */
   private near(city: CitySim | null) {
     const id = city?.near?.id ?? '', g = this.g, b = id && id !== BOUTIQUE ? g.s.biz[id] : null, man = !!b && g.hasManager(id), key = id && [id, b?.open, man, !!b && (g.passive(id) >= 1 || b.till >= 1)].join(), box = this.q('.place'); if (key !== this.nearKey) {
-      this.nearKey = key; box.hidden = !key; if (!key) return; const d = b ? bizById(id) : null, go = `<button class="btn ${b && !man ? 'blue' : ''}" data-a="go:${id}">${glyph('go')}Entrar</button>`; let sub = 'Roupas, cabelo, óculos e joias', acts = go;
+      this.nearKey = key; box.hidden = !key; if (!key) { box.dataset.id = ''; return; } const same = box.dataset.id === id; box.dataset.id = id; const d = b ? bizById(id) : null, go = `<button class="btn ${b && !man ? 'blue' : ''}" data-a="go:${id}">${glyph('go')}Entrar</button>`; let sub = 'Roupas, cabelo, óculos e joias', acts = go;
       if (d && !b!.open) { sub = `${d.kind} · ${d.tagline}`; acts = `<button class="btn" data-a="openbiz:${id}" data-cost="${d.open}" data-cur="coin">Comprar ${coin}${fmt(d.open)}</button>`; } else if (b && man) sub = `<b class="ok">${glyph('check')}${g.passive(id) >= 1 ? `O gerente cuida: <span data-min="${id}"></span>/min na conta` : 'Com gerente. Falta equipe para vender'}</b>`; else if (b) { sub = g.passive(id) >= 1 || b.till >= 1 ? `No caixa: ${coin}<b data-till="${id}"></b> · rende <span data-min="${id}"></span>/min` : 'Sem equipe ainda. Entre e comece a vender!'; acts += `<button class="btn gold" data-a="hire:${id}" data-cost="${g.managerCost(id)}" data-cur="coin"><span class="two"><small>Contratar gerente</small><span>${coin}${fmt(g.managerCost(id))}</span></span></button>`; }
-      box.style.setProperty('--a', placeColor(id)); box.innerHTML = `<div class="who"><span class="tile pic">${this.pic(id)}</span><span class="tx">${b && !b.open ? '<i class="sale">À venda</i>' : ''}<strong>${placeName(id)}</strong><small>${sub}</small></span></div><div class="acts">${acts}</div>`; box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
+      box.style.setProperty('--a', placeColor(id)); box.innerHTML = `<div class="who"><span class="tile pic">${this.pic(id)}</span><span class="tx">${b && !b.open ? '<i class="sale">À venda</i>' : ''}<strong>${placeName(id)}</strong><small>${sub}</small></span></div><div class="acts">${acts}</div>`; if (!same) { box.style.animation = 'none'; void box.offsetWidth; box.style.animation = ''; }
     } if (key) this.refresh(box);
   }
   private text(sel: string, t: string) { const e = this.root.querySelector(sel); if (e && e.textContent !== t) e.textContent = t; }
