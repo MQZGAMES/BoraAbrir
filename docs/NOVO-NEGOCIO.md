@@ -18,7 +18,7 @@ Copie o que tiver o atendimento mais parecido e mude os dados:
 
 | `mode` | Como o cliente compra | Exemplo |
 | --- | --- | --- |
-| `counter` | Entra na fila do balcão, depois senta | `burger.ts`, `pizza.ts` |
+| `counter` | Entra na fila do balcão, depois senta | `cart.ts`, `burger.ts`, `pizza.ts` |
 | `shelf` | Pega nas prateleiras e paga no caixa | `bakery.ts`, `market.ts` |
 | `table` | Senta e espera ser servido | `cafe.ts`, `restaurant.ts` |
 
@@ -35,7 +35,7 @@ Medidas: 1 unidade = 1 metro. `x` cresce para a direita, `z` em direção à rua
 
 ## 4. Registrar
 
-Acrescente o negócio em `src/data/businesses/index.ts`. A ordem da lista é a ordem em que o jogador os abre.
+Acrescente o negócio em `src/data/businesses/index.ts` (a lista define só a ordem de exibição; o jogador compra na ordem que quiser) e dê a ele um lote em `LOTS`, em `src/data/city.ts`: esquerda, direita e fileira da rua. A placa de venda, a fachada nas cores do tema, a porta e o ponto no mapa saem daí; as casas vizinhas se ajustam sozinhas.
 
 ## 5. Conferir
 

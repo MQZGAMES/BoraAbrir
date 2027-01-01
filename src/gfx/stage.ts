@@ -11,7 +11,7 @@ const LEVELS: [number, number, number][] = [[2, 2048, 1], [1.6, 2048, 1], [1.3, 
 /** Renderer, camera and light. Keeps the frame rate by lowering the resolution when a device struggles. */
 export class Stage {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(FOV, 1, 4, 140); env: THREE.Texture; sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight;
-  focus = new THREE.Vector3(6, 0, 6); zoom = 1; w = 1; h = 1; level = 0; fps = 60; lost = false; private mode: Quality = 'auto'; private acc = 0; private n = 0; private warm = 2.5; private frame = 0; private shakeT = 0; private aim: { x: number; z: number; t: number; zoom: number } | null = null; private zoomNow = 1;
+  focus = new THREE.Vector3(6, 0, 6); zoom = 1; w = 1; h = 1; level = 0; fps = 60; lost = false; private mode: Quality = 'auto'; private acc = 0; private n = 0; private warm = 2.5; private frame = 0; private shakeT = 0; private aim: { x: number; z: number; t: number; zoom: number } | null = null; private zoomNow = 1; private base = 1; /** front camera of the clothing shop: aim, distance that fits the character and how many pixels the picture moves to leave room for the menu */ studio: { x: number; y: number; z: number; tall: number; right: number; bottom: number } | null = null;
   constructor(canvas: HTMLCanvasElement) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); const r = this.r;
     r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.04; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = true;
@@ -22,6 +22,8 @@ export class Stage {
     this.applyLevel(); this.resize();
   }
   mood(sky: string, ground: string) { const s = new THREE.Color(sky); this.scene.background = s; this.scene.fog = new THREE.Fog(s, 52, 92); this.hemi.color.set('#ffffff').lerp(s, .3); this.hemi.groundColor.set(ground).lerp(new THREE.Color('#e0a888'), .7); this.sun.color.set('#fff1da').lerp(s, .08); }
+  /** How much of the world fits on screen: 1 inside a shop, more in the streets. */
+  view(base: number) { this.base = base; const c = this.sun.shadow.camera, r = 15 * Math.pow(base, 1.15); c.left = c.bottom = -r; c.right = c.top = r; c.far = 30 + r * 1.5; c.updateProjectionMatrix(); this.studio = null; this.cam.clearViewOffset(); this.zoomNow = this.zoom; }
   get quality() { return this.mode; }
   setQuality(q: Quality) { this.mode = q; this.level = q === 'low' ? 3 : 0; this.warm = 2; this.applyLevel(); this.resize(); }
   private applyLevel() { const [dpr, size] = LEVELS[this.level], s = this.sun.shadow; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, dpr)); if (s.mapSize.x !== size) { s.mapSize.set(size, size); s.map?.dispose(); s.map = null; } }
@@ -29,7 +31,7 @@ export class Stage {
     this.w = Math.max(1, innerWidth); this.h = Math.max(1, innerHeight); this.r.setSize(this.w, this.h, false); this.cam.aspect = this.w / this.h; this.cam.updateProjectionMatrix();
   }
   /** Distance that shows about ten tiles across in portrait and more on wide screens. */
-  get dist() { const t = Math.tan(FOV * Math.PI / 360), a = this.w / this.h; return Math.max(Math.min(9.6, 9.6) / (2 * t * a), 14.5 / (2 * t)) * this.zoomNow; }
+  get dist() { const t = Math.tan(FOV * Math.PI / 360), a = this.w / this.h; return Math.max(Math.min(9.6, 9.6) / (2 * t * a), 14.5 / (2 * t)) * this.zoomNow * this.base; }
   zoomBy(k: number) { this.zoom = Math.max(.72, Math.min(1.5, this.zoom * k)); }
   /** Shows a place for a moment, then returns to the player. */
   look(x: number, z: number, secs = 1.6, zoom = 1) { this.aim = { x, z, t: secs, zoom }; }
@@ -41,10 +43,10 @@ export class Stage {
     const e = 1 - Math.exp(-k * dt); this.focus.x += (tx - this.focus.x) * e; this.focus.z += (tz - this.focus.z) * e; this.zoomNow += (zoom - this.zoomNow) * (1 - Math.exp(-6 * dt)); this.place(dt);
   }
   private place(dt: number) {
-    const f = this.focus, c = this.cam; c.position.copy(DIR).multiplyScalar(this.dist).add(f); c.lookAt(f); if (this.shakeT > 0) { this.shakeT -= dt; const a = this.shakeT * .5; c.position.x += Math.sin(this.shakeT * 90) * a; c.position.y += Math.cos(this.shakeT * 77) * a; }
+    const f = this.focus, c = this.cam, u = this.studio; if (u) { const w = this.w - u.right, h = this.h - u.bottom, t = Math.tan(FOV * Math.PI / 360), d = Math.max(u.tall / (2 * t) * this.h / h, 2.7 / (2 * t) * this.h / w); c.setViewOffset(this.w, this.h, u.right / 2, u.bottom / 2, this.w, this.h); c.position.set(u.x, u.y + d * .13, u.z + d); c.lookAt(u.x, u.y, u.z); } else c.position.copy(DIR).multiplyScalar(this.dist).add(f); if (!u) c.lookAt(f); const fog = this.scene.fog as THREE.Fog | null; if (fog) { const d = u ? 20 : this.dist; fog.near = d + 12; fog.far = d + 52; } if (this.shakeT > 0) { this.shakeT -= dt; const a = this.shakeT * .5; c.position.x += Math.sin(this.shakeT * 90) * a; c.position.y += Math.cos(this.shakeT * 77) * a; }
     c.updateMatrixWorld(); c.updateProjectionMatrix();
     // Snap the shadow box to whole texels so edges do not shimmer while walking.
-    const q = 30 / this.sun.shadow.mapSize.x * 2, sx = Math.round((f.x - 1) / q) * q, sz = Math.round((f.z - 1) / q) * q; this.sun.target.position.set(sx, 0, sz); this.sun.position.copy(SUN).multiplyScalar(1.7).add(this.sun.target.position); this.sun.target.updateMatrixWorld();
+    const q = this.sun.shadow.camera.right * 4 / this.sun.shadow.mapSize.x, sx = Math.round((f.x - 1) / q) * q, sz = Math.round((f.z - 1) / q) * q; this.sun.target.position.set(sx, 0, sz); this.sun.position.copy(SUN).multiplyScalar(1.7).add(this.sun.target.position); this.sun.target.updateMatrixWorld();
   }
   project(x: number, y: number, z: number): [number, number, boolean] { V.set(x, y, z).project(this.cam); const px = (V.x + 1) / 2 * this.w, py = (1 - V.y) / 2 * this.h; return [px, py, V.z < 1 && px > 24 && px < this.w - 24 && py > 90 && py < this.h - 110]; }
   render(dt: number) {

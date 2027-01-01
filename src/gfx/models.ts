@@ -1,14 +1,10 @@
 import * as THREE from 'three';
 import { Builder, build, T } from './builder';
 import { kit } from './assets';
+import { PAL } from './palette';
+import { STREET_DECOR, STREET_EQUIP, STREET_ITEMS } from './street';
 
-/** Palette shared by every hand-modelled piece, tuned to match the CC0 kits. */
-export const PAL = {
-  steel: '#c3ccd6', steelD: '#8f9bab', dark: '#3b3f4d', black: '#262833', white: '#fff8ee', cream: '#ffeccb',
-  wood: '#c98a52', woodD: '#9a6238', woodL: '#e5b077', red: '#e8483f', redD: '#b92f35', orange: '#ff9838', yellow: '#ffcb3d',
-  green: '#58b65b', greenD: '#37874a', teal: '#2fb0a5', blue: '#3f8fe0', navy: '#2c3e68', pink: '#ff8fa8', purple: '#8a63d2',
-  brick: '#c9694b', brickD: '#a04d38', stone: '#d8cdbd', crust: '#d9923f', cheese: '#ffd257', sauce: '#d9432f', leaf: '#63b84e', leafD: '#3f9346', gold: '#ffc63a',
-};
+export { PAL };
 const P = PAL, PI = Math.PI;
 type F = (b: Builder, variant: string) => void;
 
@@ -173,16 +169,25 @@ const DECOR: Record<string, F> = {
   truck: b => { for (const x of [-.72, .72]) for (const z of [1.25, -.55, -1.25]) wheel(b, .34, { x: x - .08, y: .34, z }, .2); b.box(1.5, .2, 3.6, P.dark, { y: .36 }, .05, 1).box(1.66, 1.75, 2.45, P.white, { y: .52, z: -.62 }, .08, 2).box(1.68, .35, 2.47, P.green, { y: .8, z: -.62 }, .03, 1).box(1.56, 1.15, 1, P.green, { y: .5, z: 1.25 }, .16, 2).box(1.4, .45, .06, '#9fe4ff', { y: 1.02, z: 1.74, rx: -.1 }, .03, 1).box(1.58, .36, .5, '#9fe4ff', { y: 1.06, z: 1.3 }, .03, 1).box(1.5, .14, .1, P.steel, { y: .46, z: 1.78 }, .03, 1); for (const x of [-.5, .5]) b.ball(.1, '#fff3b8', { x, y: .76, z: 1.74, sz: .4 }, 10, 6); },
   fence: b => { for (let i = 0; i < 5; i++) b.box(.2, .75, .06, P.white, { x: -.8 + i * .4 }, .03, 1); for (const y of [.2, .5]) b.box(2, .08, .05, P.cream, { y, z: -.05 }, .02, 1); },
   stringlight: b => { for (let i = 0; i < 9; i++) { const x = -1.8 + i * .45, y = -.32 * (1 - (x / 1.8) ** 2); b.ball(.07, [P.yellow, '#ff8d6b', '#8fe3ff', '#b6f28a'][i % 4], { x, y }, 8, 6); if (i < 8) b.box(.47, .015, .015, P.dark, { x: x + .225, y: y + .05 - .03 * Math.sign(x) * -1, rz: -.32 * -2 * (x + .225) / 3.24 }, .004, 1); } },
-  giftbox: b => { b.box(.62, .46, .62, '#ff6f91', {}, .05, 2).box(.68, .14, .68, '#ff8fab', { y: .42 }, .04, 2).box(.13, .575, .7, P.yellow, {}, .01, 1).box(.7, .575, .13, P.yellow, {}, .01, 1); for (const d of [-1, 1]) b.ring(.11, .035, P.yellow, { x: d * .12, y: .66, rz: d * -.5 }, PI * 2, 14); b.ball(.06, P.orange, { y: .6 }, 8, 6); },
   arrow: b => b.cyl(.13, .13, .42, P.yellow, { y: .5 }, .05, 16).cyl(.02, .34, .5, P.yellow, {}, .03, 20),
 };
 
-const REG: Record<string, F> = { ...ITEMS, ...EQUIP, ...DECOR };
+Object.assign(ITEMS, STREET_ITEMS); Object.assign(EQUIP, STREET_EQUIP);
+const REG: Record<string, F> = { ...ITEMS, ...EQUIP, ...DECOR, ...STREET_DECOR };
 const cache = new Map<string, THREE.BufferGeometry>();
 /** Geometry by id, with an optional variant after '@' (colour or furniture style): a hand-modelled piece ('pizzaoven') or a kit piece ('r:oven'). Cached. */
 export function model(id: string): THREE.BufferGeometry {
   if (id[1] === ':') return kit(id);
   let g = cache.get(id); if (!g) { const [name, variant = ''] = id.split('@'), f = REG[name]; if (!f) throw new Error('unknown model ' + id); cache.set(id, g = build(b => f(b, variant))); } return g;
 }
+const liteCache = new Map<string, THREE.BufferGeometry>();
+/** The same model with fewer triangles, for things that are always small on screen: nearby vertices are joined on a grid of `n` cells along the longest side. Colours and normals stay. */
+export function lite(id: string, n: number): THREE.BufferGeometry {
+  const key = id + '#' + n; let out = liteCache.get(key); if (out) return out; const g = model(id), pos = g.attributes.position, h = g.boundingBox!, cell = Math.max(h.max.x - h.min.x, h.max.y - h.min.y, h.max.z - h.min.z) / n, sum = new Map<string, [number, number, number, number]>(), at: string[] = [];
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), k = Math.round((x - h.min.x) / cell) + ',' + Math.round((y - h.min.y) / cell) + ',' + Math.round((z - h.min.z) / cell), s = sum.get(k); at.push(k); if (s) { s[0] += x; s[1] += y; s[2] += z; s[3]++; } else sum.set(k, [x, y, z, 1]); }
+  out = g.clone(); const p = out.attributes.position; for (let i = 0; i < p.count; i++) { const s = sum.get(at[i])!; p.setXYZ(i, s[0] / s[3], s[1] / s[3], s[2] / s[3]); }
+  const src = g.index ? Array.from(g.index.array) : at.map((_, i) => i), idx: number[] = []; for (let i = 0; i < src.length; i += 3) { const [a, b, c] = [src[i], src[i + 1], src[i + 2]]; if (at[a] !== at[b] && at[b] !== at[c] && at[a] !== at[c]) idx.push(a, b, c); }
+  out.setIndex(idx); liteCache.set(key, out); return out;
+}
 export const hasModel = (id: string) => id in REG;
-export const gallery = (set: string): [string, THREE.BufferGeometry][] => set === 'comp' ? ['pallet', 'donutfryer', 'tabletratto', 'counter3@#e8483f', 'window3@#37874a', 'cakecase', 'table@diner', 'table@wood', 'table@tratto', 'table@fine', 'table4@diner', 'table4@fine', 'bakeoven', 'pizzaoven', 'cheesefridge', 'roastoven', 'chefstove', 'stewstove', 'sink', 'grinder'].map(k => [k, model(k)]) : Object.keys(set === 'items' ? ITEMS : set === 'equip' ? EQUIP : DECOR).map(k => [k, model(k)]);
+export const gallery = (set: string): [string, THREE.BufferGeometry][] => set === 'comp' ? ['pallet', 'donutfryer', 'tabletratto', 'counter3@#e8483f', 'window3@#37874a', 'cakecase', 'table@diner', 'table@wood', 'table@tratto', 'table@fine', 'table4@diner', 'table4@fine', 'bakeoven', 'pizzaoven', 'cheesefridge', 'roastoven', 'chefstove', 'stewstove', 'sink', 'grinder'].map(k => [k, model(k)]) : Object.keys(set === 'street' ? { ...STREET_ITEMS, ...STREET_EQUIP, ...STREET_DECOR } : set === 'items' ? ITEMS : set === 'equip' ? EQUIP : DECOR).map(k => [k, model(k)]);

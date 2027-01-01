@@ -38,7 +38,7 @@ export class Builder {
   /** Rounded box; origin at the bottom centre. */
   box(w: number, h: number, d: number, color: Col, t: T = {}, r = 0.05, seg = 2, top?: Col) {
     r = Math.min(r, w / 2 - .001, h / 2 - .001, d / 2 - .001);
-    return this.geo(memo(`b${w},${h},${d},${r},${seg}`, () => new RoundedBoxGeometry(w, h, d, seg, r).translate(0, h / 2, 0)), color, t, false, top);
+    return this.geo(memo(`b${w},${h},${d},${r},${seg}`, () => (seg < 2 && r <= .02 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, seg, r)).translate(0, h / 2, 0)), color, t, false, top);
   }
   /** Bevelled cylinder / cone; origin at the bottom centre. */
   cyl(rb: number, rt: number, h: number, color: Col, t: T = {}, bevel = 0.03, seg = 20, top?: Col) {

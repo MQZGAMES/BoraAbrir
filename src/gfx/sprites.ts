@@ -31,7 +31,7 @@ export function makeAtlas(icons: Icons, font: string) {
   cell('foot', q => { q.fillStyle = '#fff'; for (const [x, r] of [[46, -.1], [82, .1]]) { q.save(); q.translate(x, 64); q.rotate(r); q.beginPath(); q.ellipse(0, -14, 13, 21, 0, 0, 7); q.fill(); q.beginPath(); q.ellipse(0, 26, 10, 12, 0, 0, 7); q.fill(); q.restore(); } });
   // order bubbles for 1, 2 and 3 items
   let x = 0; for (const [i, w] of [[1, 190], [2, 320], [3, 450]]) { const y = CH - S; g.save(); g.translate(x, y); g.shadowColor = 'rgba(40,20,40,.35)'; g.shadowBlur = 8; g.shadowOffsetY = 4; g.fillStyle = '#fffdf8'; g.beginPath(); g.roundRect(8, 6, w - 16, 94, 34); g.moveTo(w / 2 - 15, 98); g.lineTo(w / 2, 119); g.lineTo(w / 2 + 15, 98); g.fill(); g.restore(); reg('bub' + i, x, y, w, S); x += w + 4; }
-  atlasTex = new THREE.CanvasTexture(c); atlasTex.colorSpace = THREE.NoColorSpace; atlasTex.premultiplyAlpha = true; atlasTex.anisotropy = 2; return c;
+  if (n > COLS * (CH / S - 1)) console.warn('sprite atlas is full', n); atlasTex = new THREE.CanvasTexture(c); atlasTex.colorSpace = THREE.NoColorSpace; atlasTex.premultiplyAlpha = true; atlasTex.anisotropy = 2; return c;
 }
 
 const VS = (flat: boolean) => `attribute vec3 iPos; attribute vec4 iBox; attribute vec4 iUv; attribute vec4 iCol; attribute float iRot; varying vec2 vUv; varying vec4 vCol;
@@ -47,6 +47,7 @@ export class Sprites {
     this.d = new Float32Array(max * N); this.ib = new THREE.InstancedInterleavedBuffer(this.d, N); this.ib.setUsage(THREE.DynamicDrawUsage); const a = (n: string, s: number, off: number) => this.geo.setAttribute(n, new THREE.InterleavedBufferAttribute(this.ib, s, off)); a('iPos', 3, 0); a('iBox', 4, 3); a('iUv', 4, 7); a('iCol', 4, 11); a('iRot', 1, 15);
     this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex } }, vertexShader: VS(!!o.flat), fragmentShader: FS, transparent: true, depthWrite: false, depthTest: !o.over, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: !!o.flat, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); this.mesh.frustumCulled = false; this.mesh.renderOrder = o.order;
   }
+  dispose() { this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
   begin() { this.n = 0; }
   /** ox/oy shift the quad on screen, in quad sizes. */
   add(id: string, x: number, y: number, z: number, w: number, h = w, color: string | THREE.Color = '#ffffff', a = 1, rot = 0, ox = 0, oy = 0) {

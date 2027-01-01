@@ -1,6 +1,6 @@
 import { Game, newSave, readSave } from '../src/sim/game';
 import { Sim } from '../src/sim/sim';
-import { bizById } from '../src/data/businesses';
+import { BUSINESSES, bizById } from '../src/data/businesses';
 import { OWNER, TEAM } from '../src/data/progress';
 import { ITEMS } from '../src/data/items';
 
@@ -12,14 +12,15 @@ export class Bot {
   constructor(public g: Game, public sim: Sim, public rnd = rng(7)) {}
   private near(id: string) { const s = this.sim.byId.get(id)!; let c = s.access[0], b = 1e9; for (const k of s.access) { const d = Math.hypot(this.sim.grid.x(k) - this.sim.player.x, this.sim.grid.z(k) - this.sim.player.z); if (d < b) { b = d; c = k; } } return { x: this.sim.grid.x(c), z: this.sim.grid.z(c) }; }
   private set(x: number, z: number, t: number, until: () => boolean, why: string) { const s = this.sim, c = s.grid.nearest(x, z, 12); this.path = s.grid.path(s.player.x, s.player.z, [c]) ?? [x, z]; this.path.push(x, z); this.target = { x, z, until, t }; this.why = why; }
+  /** The side of the bin with no machine within reach. */
+  private bin() { const s = this.sim, o = s.byId.get('bin')!, c = o.access.filter(k => !s.stations.some(t => s.gives(t) && Math.max(t.x0 - s.grid.x(k), s.grid.x(k) - t.x1, 0) + Math.max(t.z0 - s.grid.z(k), s.grid.z(k) - t.z1, 0) < .9)); const k = c.sort((a, b) => Math.hypot(s.grid.x(a) - s.player.x, s.grid.z(a) - s.player.z) - Math.hypot(s.grid.x(b) - s.player.x, s.grid.z(b) - s.player.z))[0]; return k === undefined ? this.near('bin') : { x: s.grid.x(k), z: s.grid.z(k) }; }
   decide() {
     const s = this.sim, p = s.player, g = this.g, pad = s.pads.find(d => g.s.money >= d.need - d.paid) ?? null;
     if (pad) return this.set(pad.x, pad.z, 4, () => !s.pads.includes(pad), 'pad ' + pad.u.id);
-    if (s.gift) return this.set(s.gift.x, s.gift.z, 3, () => !s.gift, 'gift');
     if (p.carry.length) { // deliver what I hold
       let best: [number, string] | null = null; for (const o of s.stations) for (const i of new Set(p.carry)) { if (o.def.kind === 'bin' && i !== s.def.dirty) continue; const r = s.room(o, i); if (r < 1) continue; const sc = (o.stock[i] ? 1 : 3) / (2 + Math.hypot(o.x - p.x, o.z - p.z)); if (!best || sc > best[0]) best = [sc, o.id]; }
       if (best) { const o = s.byId.get(best[1])!, q = this.near(o.id); return this.set(q.x, q.z, 3, () => !p.carry.some(i => s.room(o, i) > 0), 'deliver ' + o.id); }
-      const b = this.near('bin'); return this.set(b.x, b.z, 6, () => !p.carry.length, 'bin');
+      const b = this.bin(); return this.set(b.x, b.z, 6, () => !p.carry.length, 'bin');
     }
     const C: [number, () => void][] = [], D = (x: number, z: number) => 2 + Math.hypot(x - p.x, z - p.z);
     for (const o of s.stations) {
@@ -43,7 +44,7 @@ export class Bot {
   }
 }
 export function play(id: string, minutes: number, o: { seed?: number; game?: Game; dt?: number; stop?: (g: Game, s: Sim) => boolean } = {}) {
-  const r = rng(o.seed ?? 1); let g = o.game; if (!g) { g = new Game(newSave(), r); g.s.biz[id].open = true; g.s.cur = id; const k = ['burger', 'bakery', 'market', 'cafe', 'pizza', 'restaurant'].indexOf(id); if (k) { g.s.owner = { speed: 2 + k, carry: 2 + k, income: 2 + k * 2, magnet: 1 }; } }
+  const r = rng(o.seed ?? 1); let g = o.game; if (!g) { g = new Game(newSave(), r); g.s.biz[id].open = true; g.s.cur = id; const k = BUSINESSES.findIndex(b => b.id === id); if (k) g.s.owner = { speed: 1 + k, carry: 1 + k, income: k * 2, magnet: 1 }; }
   const s = new Sim(g, bizById(id), r), b = new Bot(g, s), dt = o.dt ?? .05; for (let t = 0; t < minutes * 60; t += dt) { b.step(dt); if (o.stop?.(g, s)) break; } s.persist(); return { g, s, b };
 }
 export { readSave, ITEMS };

@@ -1,6 +1,7 @@
 import type { ItemDef } from './types';
 const L: [string, string, number, boolean?][] = [
   ['burger', 'Hambúrguer', 5], ['fries', 'Batata frita', 4], ['soda', 'Refrigerante', 3], ['frappe', 'Milk-shake', 7],
+  ['hotdog', 'Cachorro-quente', 6], ['pastel', 'Pastel', 7], ['cana', 'Caldo de cana', 5],
   ['flour', 'Farinha', 0, true], ['dough', 'Massa', 0, true], ['bread', 'Pão de forma', 5], ['croissant', 'Croissant', 7], ['cake', 'Bolo de morango', 13], ['donut', 'Rosquinha', 6],
   ['fruit', 'Frutas', 4], ['milk', 'Leite', 4], ['cereal', 'Cereal', 5], ['juice', 'Suco', 5], ['cheese', 'Queijo', 7], ['soap', 'Limpeza', 8],
   ['beans', 'Café moído', 0, true], ['coffee', 'Café', 6], ['cakeslice', 'Fatia de bolo', 8], ['waffle', 'Waffle', 10],

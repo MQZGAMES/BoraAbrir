@@ -8,6 +8,7 @@ const big = (label: string, h = 2.1): Shape => ({ foot: [3.1, 1.6], h, side: tru
 const counter = (label: string, d = 1.2): Shape => ({ foot: [3.2, d], h: 1.1, label });
 export const SHAPES: Record<string, Shape> = {
   grill: cook('Chapa'), fryer: cook('Fritadeira'), sodamachine: cook('Refrigerador de bebidas'), frappestation: cook('Liquidificador', 1.4),
+  dogcart: { ...cook('Carrinho de lanche', 1.4), foot: [2.2, 1.4], out: top(.66, -.1) }, pastelstand: cook('Tacho de pastel', 1.4), canamill: cook('Moenda de cana', 1.4), cartbar: { foot: [2.8, 1.1], h: 1.1, label: 'Balcão' }, plastictable: { foot: [1.3, 2.9], h: 1, label: 'Mesinha' },
   pallet: { foot: [1.6, 1.5], h: .8, out: pal, label: 'Estoque' },
   mixer: { ...cook('Batedeira'), in: [{ x: .28, y: 1, z: -.4, nz: 1, s: .8 }], out: { x: .7, y: 1, z: .1, nz: 2, dz: .5, s: .9 } },
   cakestation: { ...cook('Confeitaria'), in: [{ x: .25, y: 1, z: .35, s: .75 }], out: { x: .68, y: 1, z: -.02, nz: 1, s: .9 } },
