@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SHAPES, type Pile } from '../data/shapes';
+import type { Theme } from '../data/types';
 import { fmt } from '../sim/game';
 import { local, type Agent, type Ev, type Sim, type Station } from '../sim/sim';
 import { handSpot, lookOf, randomLook, type Look, type Pose } from './characters';
@@ -20,6 +21,12 @@ const SMOKE: Record<string, { x: number; y: number; z: number; c: string; every:
 };
 const seatItem = new Map<string, number>();
 
+/** Work clothes: the colours come from the shop, the face from the seed. */
+export function uniformOf(th: Theme, role: string, seed: number): Look {
+  const l = randomLook(seed * 977 + 31); l.size = 1; l.stripe = undefined; l.skirt = undefined; l.beard = false; l.glasses = seed % 5 === 0;
+  if (role === 'manager') return { ...l, shirt: '#2f3650', pants: '#262b40', tie: th.accent, glasses: true, hat: undefined, shoes: '#2b2230' }; if (role === 'cook') return { ...l, shirt: '#ffffff', apron: th.accent, hat: 'chef', hatColor: '#ffffff', pants: '#3b3f4d' }; if (role === 'cleaner') return { ...l, shirt: '#8fd3f0', apron: '#3f8fe0', hat: 'cap', hatColor: '#3f8fe0', pants: '#3d5288' };
+  return { ...l, shirt: '#fff8ee', apron: th.uniform, hat: th.hat, hatColor: th.hat === 'chef' || th.hat === 'baker' ? '#ffffff' : th.uniform, pants: '#3d4a68' };
+}
 /** Draws one running shop. Reads the simulation every frame and reacts to its events; never changes it. */
 export class ShopView extends World {
   room: Room; pads: Pads; private mesh = new Map<string, THREE.Mesh>(); private body = new Map<number, Body>(); private fl: Flight[] = []; private smoke = new Map<string, number>(); private dry = new Map<string, number>(); private trim: THREE.InstancedMesh; private traffic = [{ x: -20, id: 1, v: 6 }, { x: 14, id: 3, v: 5.2 }]; private roomT = 9; private cashFrom: Flight[] = [];
@@ -31,11 +38,7 @@ export class ShopView extends World {
   get me() { return this.sim.player; }
 
   /* ───── looks ───── */
-  uniform(role: string, seed: number): Look {
-    const th = this.sim.def.theme, l = randomLook(seed * 977 + 31); l.size = 1; l.stripe = undefined; l.skirt = undefined; l.beard = false; l.glasses = seed % 5 === 0;
-    if (role === 'manager') return { ...l, shirt: '#2f3650', pants: '#262b40', tie: th.accent, glasses: true, hat: undefined, shoes: '#2b2230' }; if (role === 'cook') return { ...l, shirt: '#ffffff', apron: th.accent, hat: 'chef', hatColor: '#ffffff', pants: '#3b3f4d' }; if (role === 'cleaner') return { ...l, shirt: '#8fd3f0', apron: '#3f8fe0', hat: 'cap', hatColor: '#3f8fe0', pants: '#3d5288' };
-    return { ...l, shirt: '#fff8ee', apron: th.uniform, hat: th.hat, hatColor: th.hat === 'chef' || th.hat === 'baker' ? '#ffffff' : th.uniform, pants: '#3d4a68' };
-  }
+  uniform(role: string, seed: number): Look { return uniformOf(this.sim.def.theme, role, seed); }
   playerLook(): Look { return lookOf(this.sim.g.s.look); }
   refreshPlayer() { const b = this.body.get(this.sim.player.id); if (b) { b.look = this.playerLook(); b.squash = .25; this.poof(this.sim.player.x, this.sim.player.z, 8); } }
   private of(a: Agent) { let b = this.body.get(a.id); if (!b) { b = { look: a.kind === 'player' ? this.playerLook() : a.kind === 'staff' ? this.uniform(a.role!, a.look % 9999) : randomLook(a.look), phase: a.id, lx: 0, lz: 0, vx: 0, vz: 0, px: a.x, pz: a.z, squash: 0, emote: '', et: 9, bub: 0, lean: 0, n: 0 }; if (a.vip) { b.look.hat = 'crown'; b.look.hatColor = '#ffc63a'; b.look.shirt = '#8a3fb5'; b.look.size = 1.04; b.look.beard = false; } this.body.set(a.id, b); } return b; }

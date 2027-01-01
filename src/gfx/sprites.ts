@@ -31,7 +31,7 @@ export function makeAtlas(icons: Icons, font: string) {
   cell('foot', q => { q.fillStyle = '#fff'; for (const [x, r] of [[46, -.1], [82, .1]]) { q.save(); q.translate(x, 64); q.rotate(r); q.beginPath(); q.ellipse(0, -14, 13, 21, 0, 0, 7); q.fill(); q.beginPath(); q.ellipse(0, 26, 10, 12, 0, 0, 7); q.fill(); q.restore(); } });
   // order bubbles for 1, 2 and 3 items
   let x = 0; for (const [i, w] of [[1, 190], [2, 320], [3, 450]]) { const y = CH - S; g.save(); g.translate(x, y); g.shadowColor = 'rgba(40,20,40,.35)'; g.shadowBlur = 8; g.shadowOffsetY = 4; g.fillStyle = '#fffdf8'; g.beginPath(); g.roundRect(8, 6, w - 16, 94, 34); g.moveTo(w / 2 - 15, 98); g.lineTo(w / 2, 119); g.lineTo(w / 2 + 15, 98); g.fill(); g.restore(); reg('bub' + i, x, y, w, S); x += w + 4; }
-  atlasTex = new THREE.CanvasTexture(c); atlasTex.colorSpace = THREE.NoColorSpace; atlasTex.premultiplyAlpha = true; atlasTex.anisotropy = 2; return c;
+  if (n > COLS * (CH / S - 1)) console.warn('sprite atlas is full', n); atlasTex = new THREE.CanvasTexture(c); atlasTex.colorSpace = THREE.NoColorSpace; atlasTex.premultiplyAlpha = true; atlasTex.anisotropy = 2; return c;
 }
 
 const VS = (flat: boolean) => `attribute vec3 iPos; attribute vec4 iBox; attribute vec4 iUv; attribute vec4 iCol; attribute float iRot; varying vec2 vUv; varying vec4 vCol;

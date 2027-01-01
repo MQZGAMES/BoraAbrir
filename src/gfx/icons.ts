@@ -3,6 +3,8 @@ import { model } from './models';
 import { uber } from './material';
 import { Crowd, type Look } from './characters';
 
+/** Zoom, position and turn of a portrait. */
+export interface Frame { s: number; y: number; x?: number; yaw?: number; }
 /** Renders 3D models into small transparent pictures: order bubbles and menus always match what is on the shelves. */
 export class Icons {
   private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-.5, .5, .5, -.5, -20, 20); private urls = new Map<string, string>(); private mesh: THREE.Mesh; private spin = new THREE.Group();
@@ -12,11 +14,13 @@ export class Icons {
   theme = { counter: '#e8483f', set: 'diner' }; private crowd: Crowd | null = null; private faces = new Map<string, string>();
   /** Station model in the colours of the current shop. */
   variant(m: string) { return m === 'counter3' || m === 'window3' ? `${m}@${this.theme.counter}` : m === 'table' || m === 'table4' ? `${m}@${this.theme.set}` : m; }
-  /** Head and shoulders of a character. */
-  portrait(look: Look, ctx: CanvasRenderingContext2D, x: number, y: number, size: number, full = false) {
-    const k = this.crowd ??= new Crowd(2); k.begin(); k.draw({ ...look, size: 1 }, { x: 0, y: 0, z: 0, yaw: .5, scale: 1, squash: 0, anim: 'idle', phase: 0, t: .4, carry: 0, run: 0, blink: 0, mood: 1, lean: 0 }); k.end(); this.mesh.visible = false; this.scene.add(k.group); k.group.scale.setScalar(full ? .5 : .84); k.group.rotation.x = .22; k.group.position.set(0, full ? -.45 : -.86, 0); this.shoot(ctx, x, y, size); this.scene.remove(k.group); this.mesh.visible = true;
+  /** Head and shoulders of a character, the whole body, or any other framing. */
+  portrait(look: Look, ctx: CanvasRenderingContext2D, x: number, y: number, size: number, full: boolean | Frame = false) {
+    const f: Frame = full === true ? { s: .5, y: -.45 } : full || { s: .84, y: -.86 };
+    const k = this.crowd ??= new Crowd(2); k.begin(); k.draw({ ...look, size: 1 }, { x: 0, y: 0, z: 0, yaw: f.yaw ?? .5, scale: 1, squash: 0, anim: 'idle', phase: 0, t: .4, carry: 0, run: 0, blink: 0, mood: 1, lean: 0 }); k.end(); this.mesh.visible = false; this.scene.add(k.group); k.group.scale.setScalar(f.s); k.group.rotation.x = .22; k.group.position.set(f.x ?? 0, f.y, 0); this.shoot(ctx, x, y, size); this.scene.remove(k.group); this.mesh.visible = true;
   }
-  face(key: string, look: Look, full = false, size = 176) { let u = this.faces.get(key); if (!u) { const c = document.createElement('canvas'); c.width = c.height = size; this.portrait(look, c.getContext('2d')!, 0, 0, size, full); this.faces.set(key, u = c.toDataURL()); } return u; }
+  cached(key: string) { return this.faces.get(key); }
+  face(key: string, look: Look, full: boolean | Frame = false, size = 176) { let u = this.faces.get(key); if (!u) { const c = document.createElement('canvas'); c.width = c.height = size; this.portrait(look, c.getContext('2d')!, 0, 0, size, full); this.faces.set(key, u = c.toDataURL()); } return u; }
   draw(id: string, ctx: CanvasRenderingContext2D, x: number, y: number, size: number, yaw = .62, pitch = .55) {
     const g = model(id), b = g.boundingBox!, s = b.getSize(new THREE.Vector3());
     this.mesh.geometry = g; this.mesh.position.copy(b.getCenter(new THREE.Vector3())).negate(); this.spin.rotation.set(pitch, yaw, 0, 'XYZ'); const w = s.x * Math.cos(yaw) + s.z * Math.sin(yaw), h = s.y * Math.cos(pitch) + (s.x * Math.sin(yaw) + s.z * Math.cos(yaw)) * Math.sin(pitch); this.spin.scale.setScalar(.93 / Math.max(w, h));

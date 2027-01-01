@@ -30,6 +30,8 @@ export class CitySim {
   private int(n: number) { return Math.floor(this.rnd() * n); }
   private car(route: number, k: number): Car { const c: Car = { id: this.nid++, kind: this.int(5), route, s: k * (PATHS[route].len - 2), x: 0, z: 0, yaw: 0, v: 4, max: 5.2 + this.rnd() * 1.8, stuck: 0, rude: 0, honk: 0 }; this.place(c); return c; }
   private place(c: Car) { const { pts } = PATHS[c.route], k = Math.max(0, Math.min(pts.length / 3 - 1.001, c.s / STEP)), i = Math.floor(k), f = k - i, a = i * 3; c.x = pts[a] + (pts[a + 3] - pts[a]) * f; c.z = pts[a + 1] + (pts[a + 4] - pts[a + 1]) * f; let d = pts[a + 5] - pts[a + 2]; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; c.yaw = pts[a + 2] + d * f; }
+  /** the axis that had the green light last */
+  get was(): 0 | 1 { return this.t % CYCLE < 10 ? 0 : 1; }
   /** 0: streets move, 1: avenues move, -1: everybody waits. */
   get green(): -1 | 0 | 1 { const t = this.t % CYCLE; return t < 8 ? 0 : t < 10 ? -1 : t < 18 ? 1 : -1; }
   /** Seconds since the lights last changed. */

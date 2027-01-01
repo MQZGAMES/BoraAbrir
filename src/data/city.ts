@@ -13,7 +13,7 @@ export const ROAD = { from: 3, to: 8, /** half width of an avenue road */ half: 
 export const BOUTIQUE = 'boutique', BOUTIQUE_NAME = 'Ateliê Bem Vestir';
 const lot = (id: string, x0: number, x1: number, row: number, deep = 7): Lot => ({ id, x0, x1, z0: FRONTS[row] - deep, z1: FRONTS[row], door: (x0 + x1) / 2, front: FRONTS[row] });
 export const LOTS: Lot[] = [
-  { id: 'cart', x0: 50.3, x1: 53.7, z0: 28.6, z1: 30.2, door: 52, front: 30.2, plaza: true },
+  { id: 'cart', x0: 50.4, x1: 56.2, z0: 28.6, z1: 30.2, door: 52, front: 30.2, plaza: true },
   lot('burger', 15.6, 27.6, 1), lot('bakery', 36.4, 47.4, 2), lot('market', 5, 19, 0), lot('cafe', 69, 80, 2), lot('pizza', 47.4, 59.4, 0), lot('restaurant', 72, 87, 0), lot(BOUTIQUE, 68.6, 80.6, 1),
 ];
 export const lotById = (id: string) => LOTS.find(l => l.id === id)!;
@@ -35,20 +35,21 @@ export const HOUSES: House[] = [];
 /** Trees, lamps and furniture. */
 export const PROPS: Prop[] = [];
 {
+  const clear = (x: number, f: number) => { const l = LOTS.find(l => !l.plaza && l.front === f && Math.abs(l.door - x) < 3); return l ? l.door + (x < l.door ? -3 : 3) : x; };
   const p = (m: string, x: number, z: number, r?: number, ry?: number, s?: number) => PROPS.push({ m, x, z, r, ry, s }), T = ['tree', 'ipe', 'treeround'];
   BLOCKS.forEach(([a, b], c) => FRONTS.forEach((f, r) => {
-    for (let x = a + 3.4, i = 0; x < b; x += 8.6, i++) p('streetlamp', x, f + 2.72, .14, -Math.PI / 2, .95);
+    for (let x = a + 3.4, i = 0; x < b; x += 8.6, i++) p('streetlamp', clear(x, f), f + 2.72, .14, -Math.PI / 2, .95);
     if (r === 2) return; if (c === 1 && r === 0) return; // the square has its own layout; the last row faces the beach
     for (let x = a + 1.8, i = c + r; x < b - 1; x += 4.1, i++) p(T[i % 3], x, f + 11.9 + (i % 2) * .35, .32, i, .86); for (let x = a + 5.9; x < b - 2; x += 8.2) { p('bench', x, f + 10.5, .62, 0, .92); if (c || r) p('planter', x + 4.1, f + 10.5, .6, 0, .85); }
   }));
   // square
-  for (const [x, z, i] of [[37.6, 24.9, 1], [41.6, 24.4, 0], [46.6, 24.6, 2], [56, 24.5, 1], [58.8, 26.8, 0], [37.4, 31.6, 2]] as const) p(T[i], x, z, .34, x, .92); for (const [x, z, ry] of [[40, 27.2, Math.PI / 2], [43, 32, Math.PI], [46.2, 29.4, -Math.PI / 2]] as const) p('bench', x, z, .6, ry, .95); for (const [x, z] of [[38.6, 28.4], [47.6, 31.9], [57.6, 31.9], [49.6, 25]] as const) p('planter', x, z, .6, 0, .9); p('streetlamp', 48.6, 27.4, .14, 0, .95); p('streetlamp', 56.6, 29, .14, 0, .95); p('parasol', 56, 26.9, .1, 0, .9);
+  for (const [x, z, i] of [[37.6, 24.9, 1], [41.6, 24.4, 0], [46.6, 24.6, 2], [56, 24.5, 1], [58.8, 26.8, 0], [37.4, 31.6, 2]] as const) p(T[i], x, z, .34, x, .92); for (const [x, z, ry] of [[40, 27.2, Math.PI / 2], [43, 32, Math.PI], [46.2, 29.4, -Math.PI / 2]] as const) p('bench', x, z, .6, ry, .95); for (const [x, z] of [[38.6, 28.4], [47.6, 31.9], [57.6, 31.9], [49.6, 25]] as const) p('planter', x, z, .6, 0, .9); p('streetlamp', 48.6, 27.4, .14, 0, .95); p('streetlamp', 57.7, 29, .14, 0, .95); p('parasol', 58.2, 29.9, .1, 0, .9);
   // neighbourhood court
-  p('goal', COURT.x0 + .5, 49, undefined, Math.PI / 2); p('goal', COURT.x1 - .5, 49, undefined, -Math.PI / 2); p('ball', 11.8, 49.6);
+  p('goal', COURT.x0 + .5, 49, undefined, Math.PI / 2); p('goal', COURT.x1 - .5, 49, undefined, -Math.PI / 2);
   // seaside
   for (let x = 3.4, i = 0; x < W; x += 7.1, i++) p('palm', x, SAND - .55, .24, i * 1.7, .9 + (i % 3) * .08); for (const x of [13.8, 42, 84.5]) p('bench', x, 64.1, .6, 0); p('kiosk', 24.5, 67.2, 1.5); p('kiosk', 74.5, 67.2, 1.5);
-  for (const [x, z, i] of [[7, 69, 0], [13.5, 70.6, 1], [34, 69.4, 2], [39.5, 71, 0], [47.5, 69, 1], [54, 70.7, 2], [61, 69.1, 0], [84, 69.6, 1], [89.5, 70.9, 2]] as const) { p('parasol', x, z, .12, i, 1); p('towel' + i, x + 1.35, z + .3, undefined, .2 * (i - 1)); p('beachchair', x - 1.25, z + .25, .45, .15); } p('surfboards', 29.3, 68.4, .6); p('surfboards', 79.6, 68.2, .6, .3); p('volley', 18.8, 70.2); p('sandcastle', 51, 71.6); p('ball', 20.4, 71.4); p('boat', 66.6, 71.2, 1.2, .5);
-  for (const a of AVES) for (const f of FRONTS) { p('trafficlight', a - 3, f + ROAD.to + .6, .12, Math.PI); p('trafficlight', a + 3, f + ROAD.from - .6, .12, 0); } p('busstop', 21.9, 23.15, undefined, Math.PI); p('c:firehydrant', 46.4, 15.6, .2, 0, 2.4); p('c:firehydrant', 88, 35.6, .2, 0, 2.4); p('c:firehydrant', 24, 55.6, .2, 0, 2.4); p('mailbox', 61, 24.2, .25); p('mailbox', 28.8, 44.3, .25);
+  for (const [x, z, i] of [[7, 69, 0], [13.5, 70.6, 1], [34, 69.4, 2], [39.5, 71, 0], [47.5, 69, 1], [54, 70.7, 2], [61, 69.1, 0], [84, 69.6, 1], [89.5, 70.9, 2]] as const) { p('parasol', x, z, .12, i, 1); p('towel' + i, x + 1.35, z + .3, undefined, .2 * (i - 1)); p('beachchair', x - 1.25, z + .25, .45, .15); } p('surfboards', 29.3, 68.4, .6); p('surfboards', 79.6, 68.2, .6, .3); p('volley', 18.8, 70.2); p('sandcastle', 51, 71.6); p('boat', 66.6, 71.2, 1.2, .5);
+  for (const a of AVES) for (const f of FRONTS) { p('trafficlight', a - 3, f + ROAD.to + .6, .12, Math.PI / 2); p('trafficlight', a + 3, f + ROAD.from - .6, .12, 0); } p('busstop', 21.9, 23.15, undefined, Math.PI); p('c:firehydrant', 46.4, 15.6, .2, 0, 2.4); p('c:firehydrant', 88, 35.6, .2, 0, 2.4); p('c:firehydrant', 24, 55.6, .2, 0, 2.4); p('mailbox', 61, 24.2, .25); p('mailbox', 28.8, 44.3, .25);
 }
 export const SOLIDS: Rect[] = [
   ...LOTS.map(({ x0, z0, x1, z1 }) => ({ x0, z0, x1, z1 })), ...HOUSES.map(({ x0, z0, x1, z1 }) => ({ x0, z0: Math.min(z0, FRONTS.find(f => f >= z1)! - 7), x1, z1 })), { x0: 20.3, z0: 22.9, x1: 23.5, z1: 23.4 },
