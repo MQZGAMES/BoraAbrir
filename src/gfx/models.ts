@@ -1,14 +1,10 @@
 import * as THREE from 'three';
 import { Builder, build, T } from './builder';
 import { kit } from './assets';
+import { PAL } from './palette';
+import { STREET_DECOR, STREET_EQUIP, STREET_ITEMS } from './street';
 
-/** Palette shared by every hand-modelled piece, tuned to match the CC0 kits. */
-export const PAL = {
-  steel: '#c3ccd6', steelD: '#8f9bab', dark: '#3b3f4d', black: '#262833', white: '#fff8ee', cream: '#ffeccb',
-  wood: '#c98a52', woodD: '#9a6238', woodL: '#e5b077', red: '#e8483f', redD: '#b92f35', orange: '#ff9838', yellow: '#ffcb3d',
-  green: '#58b65b', greenD: '#37874a', teal: '#2fb0a5', blue: '#3f8fe0', navy: '#2c3e68', pink: '#ff8fa8', purple: '#8a63d2',
-  brick: '#c9694b', brickD: '#a04d38', stone: '#d8cdbd', crust: '#d9923f', cheese: '#ffd257', sauce: '#d9432f', leaf: '#63b84e', leafD: '#3f9346', gold: '#ffc63a',
-};
+export { PAL };
 const P = PAL, PI = Math.PI;
 type F = (b: Builder, variant: string) => void;
 
@@ -177,7 +173,8 @@ const DECOR: Record<string, F> = {
   arrow: b => b.cyl(.13, .13, .42, P.yellow, { y: .5 }, .05, 16).cyl(.02, .34, .5, P.yellow, {}, .03, 20),
 };
 
-const REG: Record<string, F> = { ...ITEMS, ...EQUIP, ...DECOR };
+Object.assign(ITEMS, STREET_ITEMS); Object.assign(EQUIP, STREET_EQUIP);
+const REG: Record<string, F> = { ...ITEMS, ...EQUIP, ...DECOR, ...STREET_DECOR };
 const cache = new Map<string, THREE.BufferGeometry>();
 /** Geometry by id, with an optional variant after '@' (colour or furniture style): a hand-modelled piece ('pizzaoven') or a kit piece ('r:oven'). Cached. */
 export function model(id: string): THREE.BufferGeometry {
@@ -185,4 +182,4 @@ export function model(id: string): THREE.BufferGeometry {
   let g = cache.get(id); if (!g) { const [name, variant = ''] = id.split('@'), f = REG[name]; if (!f) throw new Error('unknown model ' + id); cache.set(id, g = build(b => f(b, variant))); } return g;
 }
 export const hasModel = (id: string) => id in REG;
-export const gallery = (set: string): [string, THREE.BufferGeometry][] => set === 'comp' ? ['pallet', 'donutfryer', 'tabletratto', 'counter3@#e8483f', 'window3@#37874a', 'cakecase', 'table@diner', 'table@wood', 'table@tratto', 'table@fine', 'table4@diner', 'table4@fine', 'bakeoven', 'pizzaoven', 'cheesefridge', 'roastoven', 'chefstove', 'stewstove', 'sink', 'grinder'].map(k => [k, model(k)]) : Object.keys(set === 'items' ? ITEMS : set === 'equip' ? EQUIP : DECOR).map(k => [k, model(k)]);
+export const gallery = (set: string): [string, THREE.BufferGeometry][] => set === 'comp' ? ['pallet', 'donutfryer', 'tabletratto', 'counter3@#e8483f', 'window3@#37874a', 'cakecase', 'table@diner', 'table@wood', 'table@tratto', 'table@fine', 'table4@diner', 'table4@fine', 'bakeoven', 'pizzaoven', 'cheesefridge', 'roastoven', 'chefstove', 'stewstove', 'sink', 'grinder'].map(k => [k, model(k)]) : Object.keys(set === 'street' ? { ...STREET_ITEMS, ...STREET_EQUIP, ...STREET_DECOR } : set === 'items' ? ITEMS : set === 'equip' ? EQUIP : DECOR).map(k => [k, model(k)]);
