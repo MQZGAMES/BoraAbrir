@@ -1,2 +1,2 @@
 import { shops } from './shops';
-shops(['burger', 'cafe']);
+shops(['cart', 'burger', 'cafe']);

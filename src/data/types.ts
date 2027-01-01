@@ -57,4 +57,5 @@ export interface BusinessDef {
   roles: Partial<Record<Role, string>>;
   start: StationDef[]; unlocks: UnlockDef[]; decor: DecorDef[];
   challenge: string;
+  /** no walls: pavement, trees and the street all around */ outdoor?: boolean;
 }

@@ -9,7 +9,7 @@ export interface Seat { st: Station; i: number; x: number; z: number; yaw: numbe
 export interface Station {
   def: StationDef; id: string; x: number; z: number; rot: number; x0: number; z0: number; x1: number; z1: number; w: number; d: number;
   make?: Recipe; stock: Record<string, number>; inc: Record<string, number>; out: number; prog: number; busy: boolean; cash: number; queue: Agent[]; serve: number; attended: boolean; cashier: Agent | null; cook: Agent | null;
-  seats: Seat[]; born: number; access: number[]; dry: number; jolt: number;
+  seats: Seat[]; born: number; access: number[]; dry: number; jolt: number; /** seconds its cash has been waiting for the manager */ held?: number;
 }
 export interface Job { src: Station | null; dst: Station; item: string; n: number; phase: 'get' | 'put'; t: number; }
 export interface Agent {
@@ -20,7 +20,7 @@ export interface Agent {
 export interface Pad { u: UnlockDef; x: number; z: number; need: number; paid: number; }
 export type Ev =
   | { e: 'fly'; item: string; from: string; to: string; who?: 'player' } | { e: 'gain'; x: number; z: number; n: number } | { e: 'sale'; st: Station; n: number; x: number; z: number; vip: boolean } | { e: 'built'; st: Station | null; u: UnlockDef } | { e: 'grow'; w: number }
-  | { e: 'sfx'; s: string; x?: number; z?: number } | { e: 'emote'; id: number; k: string } | { e: 'rush'; on: boolean } | { e: 'hot'; item: string } | { e: 'truck' } | { e: 'gift'; n: number } | { e: 'pay'; pad: Pad; n: number } | { e: 'full' } | { e: 'batch'; st: Station } | { e: 'vip' } | { e: 'poof'; x: number; z: number };
+  | { e: 'sfx'; s: string; x?: number; z?: number } | { e: 'emote'; id: number; k: string } | { e: 'rush'; on: boolean } | { e: 'hot'; item: string } | { e: 'truck' } | { e: 'exit' } | { e: 'bank'; n: number } | { e: 'pay'; pad: Pad; n: number } | { e: 'full' } | { e: 'batch'; st: Station } | { e: 'vip' } | { e: 'poof'; x: number; z: number };
 const ROLE_W: Record<string, { stock: number; order: number; dirty: number }> = { runner: { stock: 1, order: .55, dirty: .16 }, waiter: { stock: .3, order: 1.6, dirty: .7 }, cleaner: { stock: .3, order: .5, dirty: 3.2 } };
 const COGS = .1, MAX_PEOPLE = 36;
 const rectDist = (s: { x0: number; z0: number; x1: number; z1: number }, x: number, z: number) => Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.z0 - z, 0, z - s.z1));
@@ -29,8 +29,8 @@ export const local = (s: { x: number; z: number; rot: number }, lx: number, lz: 
 /** One shop, running. Pure logic: reads input, moves agents, emits events for the view and the audio. */
 export class Sim {
   stations: Station[] = []; byId = new Map<string, Station>(); agents: Agent[] = []; pads: Pad[] = []; ev: Ev[] = []; grid: Grid; W: number; readonly D: number; t = 0; input = { x: 0, z: 0 };
-  player: Agent; rush = 0; hot = ''; aroma = 0; gift: { x: number; z: number; n: number; born: number } | null = null; truck = { x: -30, phase: 0 as 0 | 1 | 2 | 3, t: 4 }; served = 0; still = 0; lastPad: Pad | null = null; recent: number[] = new Array(12).fill(0);
-  /** A new shop starts with a few curious customers. */ private opening = 0; private nid = 1; private spawnT = 1; private carT = 3; private tick = 0; private rushT = 150; private hotT = 50; private giftT = 70; private vipT = 110; private wageT = 60; private bucketT = 0; private binT = 0; private fullT = 0;
+  player: Agent; rush = 0; hot = ''; aroma = 0; truck = { x: -30, phase: 0 as 0 | 1 | 2 | 3, t: 4 }; served = 0; still = 0; lastPad: Pad | null = null; recent: number[] = new Array(12).fill(0);
+  /** A new shop starts with a few curious customers. */ private opening = 0; private nid = 1; private spawnT = 1; private carT = 3; private tick = 0; private rushT = 150; private hotT = 50; private vipT = 110; private wageT = 60; private bucketT = 0; private binT = 0; /** Since the player last stopped: items picked up (a bin beside the source must not swallow them) and whether the bin was used. */ private took = 0; private binned = false; private fullT = 0;
   constructor(public g: Game, public def: BusinessDef, private rnd: () => number = Math.random) {
     this.opening = g.b(def.id).served ? 0 : 4; this.D = def.depth; this.W = g.width(def.id); this.grid = new Grid(-9, -1, 42, this.D + 5);
     const b = g.b(def.id); for (const s of def.start) this.add(s, true); for (const u of def.unlocks) if (b.done.includes(u.id) && u.add) this.add(u.add, true);
@@ -38,6 +38,9 @@ export class Sim {
     this.remap(); this.player = this.agent('player', Math.min(6.2, this.W / 2), 3.4); this.player.yaw = .6;
     for (const u of def.unlocks) if (b.done.includes(u.id) && u.hire) this.hire(u.hire.role, u.hire.at, true); this.refreshPads();
   }
+  /** The player walks in from the street. */
+  enter() { const p = this.player; p.x = this.def.door; p.z = this.D - 1; p.yaw = Math.PI; this.out = false; }
+  private out = false;
 
   /* ───── set-up ───── */
   private agent(kind: Agent['kind'], x: number, z: number): Agent { const a: Agent = { id: this.nid++, kind, x, z, yaw: 0, v: 0, speed: 2.5, path: [], pi: 0, fin: null, goals: [], carry: [], cap: 4, look: Math.floor(this.rnd() * 1e6), anim: 'idle', t: 0, born: this.t, st: '', want: {}, q: null, seat: null, wait: 0, bill: 0, vip: false, list: [], shelf: null, gone: false, bag: false, fails: 0, emote: 0, job: null, hold: 0 }; this.agents.push(a); return a; }
@@ -68,7 +71,7 @@ export class Sim {
     const s = at ? this.byId.get(at) : undefined, home = s ? this.post(role, s) : [this.W * .45 + this.rnd() * 2, 3.3]; const c = this.grid.nearest(home[0], home[1], 12), a = quiet ? this.agent('staff', s ? home[0] : this.grid.x(c), s ? home[1] : this.grid.z(c)) : this.agent('staff', this.def.door, this.D + 1);
     a.role = role; a.at = s; a.st = 'post'; if (s && role === 'cashier') s.cashier = a; if (s && role === 'cook') s.cook = a; if (s) { if (quiet) a.yaw = s.rot * Math.PI / 2 + (role === 'cook' ? Math.PI : 0); else this.go(a, home[0], home[1]); } return a;
   }
-  private post(role: Role, s: Station): [number, number] { return role === 'cook' ? local(s, -s.w / 2 + .5, s.d / 2 + .42) : role === 'manager' ? local(s, .15, -s.d / 2 - .2) : this.workSpot(s); }
+  private post(role: Role, s: Station): [number, number] { return role === 'cook' ? local(s, -s.w / 2 + .5, s.d / 2 + .42) : this.workSpot(s); }
   refreshPads() { const b = this.g.b(this.def.id); this.pads = this.g.available(this.def.id).slice(0, 3).map(u => ({ u, x: u.add?.kind === 'decor' ? u.add.x : u.x, z: u.z, need: this.g.cost(u, this.def), paid: b.paid[u.id] ?? 0 })); }
 
   /* ───── stock ───── */
@@ -107,7 +110,7 @@ export class Sim {
     const p = this.player, m = Math.min(1, Math.hypot(this.input.x, this.input.z)); p.speed = this.g.speed; p.cap = this.g.carry;
     if (m > .05) { const s = p.speed * Math.max(.45, m), n = Math.hypot(this.input.x, this.input.z); p.x += this.input.x / n * s * dt; p.z += this.input.z / n * s * dt; p.v += (s - p.v) * Math.min(1, dt * 14); this.face(p, Math.atan2(this.input.x, this.input.z), dt * 14); this.still = 0; } else { p.v *= Math.max(0, 1 - dt * 16); this.still += dt; }
     const R = .36; for (let k = 0; k < 2; k++) for (const s of this.stations) { const cx = Math.max(s.x0, Math.min(p.x, s.x1)), cz = Math.max(s.z0, Math.min(p.z, s.z1)), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz); if (d >= R) continue; if (d > 1e-4) { p.x = cx + dx / d * R; p.z = cz + dz / d * R; } else { const e = [p.x - s.x0, s.x1 - p.x, p.z - s.z0, s.z1 - p.z]; if (s.z0 < .9) e[2] = 99; if (s.x0 < .9) e[0] = 99; const i = e.indexOf(Math.min(...e)); if (i === 0) p.x = s.x0 - R; else if (i === 1) p.x = s.x1 + R; else if (i === 2) p.z = s.z0 - R; else p.z = s.z1 + R; } }
-    p.x = Math.max(.45, Math.min(this.W - .45, p.x)); p.z = Math.max(.45, Math.min(this.D - .45, p.z));
+    p.x = Math.max(.45, Math.min(this.W - .45, p.x)); const gap = Math.abs(p.x - this.def.door) < 1.05; if (p.z > this.D - .45 && gap) { p.x = Math.max(this.def.door - .8, Math.min(this.def.door + .8, p.x)); if (p.z > this.D + .35 && !this.out) { this.out = true; this.ev.push({ e: 'exit' }); } } else if (p.z < this.D - .7) this.out = false; p.z = Math.max(.45, Math.min(this.D + (gap ? .7 : -.45), p.z));
   }
 
   /* ───── frame ───── */
@@ -115,7 +118,7 @@ export class Sim {
     this.t += dt; this.movePlayer(dt); this.handPlayer(dt); this.padPay(dt); this.produce(dt); this.truckStep(dt); this.spawn(dt);
     for (const s of this.stations) if (s.def.kind === 'counter' || s.def.kind === 'checkout') this.serveStep(s, dt);
     for (const a of this.agents) { a.t += dt; if (a.kind === 'staff') this.staff(a, dt); else if (a.kind === 'customer') this.customer(a, dt); else if (a.kind !== 'player') this.vehicle(a, dt); }
-    this.separate(); if (this.agents.some(a => a.gone)) this.agents = this.agents.filter(a => !a.gone); this.cashStep(dt); this.events(dt); this.g.background(dt); this.g.s.played += dt;
+    this.separate(); if (this.agents.some(a => a.gone)) this.agents = this.agents.filter(a => !a.gone); this.cashStep(dt); this.events(dt); this.g.background(dt, this.def.id); this.g.s.played += dt;
   }
   private separate() {
     const L = this.agents; for (let i = 0; i < L.length; i++) { const a = L[i]; if (a.kind === 'car' || a.kind === 'moto' || a.st === 'eat' || a.st === 'wait') continue; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (b.kind === 'car' || b.kind === 'moto' || b.st === 'eat' || b.st === 'wait') continue; const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 > .3 || d2 < 1e-6) continue; const d = Math.sqrt(d2), k = (.55 - d) * .12; const A = a.v > 0 && a.kind !== 'player', B = b.v > 0 && b.kind !== 'player'; /* sidestep: also slides perpendicular so head-on walkers pass each other */ const nx = dx / d, nz = dz / d; if (A) this.nudge(a, -nx * k - nz * k * .6, -nz * k + nx * k * .6); if (B) this.nudge(b, nx * k + nz * k * .6, nz * k - nx * k * .6); } }
@@ -124,18 +127,17 @@ export class Sim {
 
   /* ───── player hands, wallet and pads ───── */
   private handPlayer(dt: number) {
-    const p = this.player; this.tick -= dt; this.fullT -= dt; if (this.tick > 0) return;
+    const p = this.player; this.tick -= dt; this.fullT -= dt; if (this.still < .1) { this.took = 0; this.binned = false; } if (this.tick > 0) return;
     const near: [number, Station][] = []; for (const s of this.stations) { const d = rectDist(s, p.x, p.z); if (d < .86) near.push([d, s]); } near.sort((a, b) => a[0] - b[0]);
     for (const [, s] of near) {
       for (let i = p.carry.length - 1; i >= 0; i--) if (this.room(s, p.carry[i]) > 0) { this.give(p, s, p.carry[i]); this.ev.push({ e: 'sfx', s: 'drop' }); this.tick = .075; return; }
-      if (s.def.kind === 'bin' && p.carry.length && this.still > .9) { this.binT += .12; const item = p.carry.pop()!; this.ev.push({ e: 'fly', item, from: 'a' + p.id, to: `s${s.id}:${item}` }, { e: 'sfx', s: 'trash' }); this.tick = .12; return; }
-      const it = this.gives(s); if (it && (s.stock[it] ?? 0) >= 1) { if (p.carry.length < p.cap) { this.take(p, s, it); this.ev.push({ e: 'sfx', s: 'pick' }); this.tick = .075; if (s.def.kind === 'table' && !s.stock[it]) { this.g.stat('cleaned'); this.g.progress('clean'); } return; } if (this.fullT <= 0) { this.fullT = 2.5; this.ev.push({ e: 'full' }); } }
+      if (s.def.kind === 'bin' && p.carry.length && this.still > .9 && p.carry.length > this.took) { this.binned = true; this.binT += .12; const item = p.carry.splice(p.carry.length - 1 - this.took, 1)[0]; this.ev.push({ e: 'fly', item, from: 'a' + p.id, to: `s${s.id}:${item}` }, { e: 'sfx', s: 'trash' }); this.tick = .12; return; }
+      const it = this.gives(s); if (it && (s.stock[it] ?? 0) >= 1 && !this.binned) { if (p.carry.length < p.cap) { this.took++; this.take(p, s, it); this.ev.push({ e: 'sfx', s: 'pick' }); this.tick = .075; if (s.def.kind === 'table' && !s.stock[it]) { this.g.stat('cleaned'); this.g.progress('clean'); } return; } if (this.fullT <= 0) { this.fullT = 2.5; this.ev.push({ e: 'full' }); } }
     }
   }
   private cashStep(dt: number) {
-    const p = this.player, r = this.g.magnet, mgr = this.g.hasManager(this.def.id);
-    for (const s of this.stations) if (s.cash > 0) { const [x, z] = this.cashSpot(s), d = s.def.kind === 'table' ? rectDist(s, p.x, p.z) : Math.hypot(p.x - x, p.z - z), auto = mgr && (this.t + s.x * .37) % 3 < dt; if (d < (s.def.kind === 'table' ? r * .65 : r) || auto) { const n = s.cash; s.cash = 0; this.g.collect(n); this.ev.push({ e: 'gain', x, z, n }); } }
-    if (this.gift && Math.hypot(p.x - this.gift.x, p.z - this.gift.z) < .9) { const n = this.gift.n; this.g.collect(n); this.g.stat('gifts'); this.g.progress('gift'); this.ev.push({ e: 'gift', n }, { e: 'gain', x: this.gift.x, z: this.gift.z, n }); this.gift = null; }
+    const p = this.player, r = this.g.magnet;
+    for (const s of this.stations) if (s.cash > 0) { const [x, z] = this.cashSpot(s), d = s.def.kind === 'table' ? rectDist(s, p.x, p.z) : Math.hypot(p.x - x, p.z - z); if (d < (s.def.kind === 'table' ? r * .65 : r)) { const n = s.cash; s.cash = 0; this.g.collect(n); this.ev.push({ e: 'gain', x, z, n }); } }
   }
   private padPay(dt: number) {
     const p = this.player; this.lastPad = null; for (const pad of this.pads) { if (Math.abs(p.x - pad.x) > 1 || Math.abs(p.z - pad.z) > .95) continue; this.lastPad = pad; if (this.still < .3 || this.g.s.money < 1) break; const before = this.g.s.money, done = this.g.invest(pad.u, Math.max(1, pad.need * dt / 1.1)); pad.paid = this.g.b(this.def.id).paid[pad.u.id] ?? pad.need; if (before !== this.g.s.money || done) this.ev.push({ e: 'pay', pad, n: before - this.g.s.money }); if (done) this.build(pad.u); break; }
@@ -205,7 +207,7 @@ export class Sim {
   }
   private serveStep(s: Station, dt: number) {
     const p = this.player, [wx, wz] = this.workSpot(s), byPlayer = Math.hypot(p.x - wx, p.z - wz) < 1.25, byStaff = !!s.cashier && s.cashier.v === 0 && Math.hypot(s.cashier.x - wx, s.cashier.z - wz) < .4; s.attended = !!s.def.auto || byPlayer || byStaff;
-    const a = s.queue[0]; if (!a || !s.attended) return; if (a.v > 0 || a.path.length || a.fin) return; s.serve -= dt * (byPlayer ? 1.25 : 1) * (byStaff || s.def.auto ? 1 + this.g.team('tspeed', this.def.id) * .1 : 1); if (s.serve > 0) return;
+    const a = s.queue[0]; if (!a || (!s.attended && !(s.def.kind === 'counter' && a.bill === 0 && a.list.every(i => !(a.want[i] > 0))))) return; /* an order already handed over finishes by itself */ if (a.v > 0 || a.path.length || a.fin) return; s.serve -= dt * (byPlayer ? 1.25 : 1) * (byStaff || s.def.auto ? 1 + this.g.team('tspeed', this.def.id) * .1 : 1); if (s.serve > 0) return;
     if (s.def.kind === 'checkout') { if (a.hold < a.carry.length) { if (a.hold < 0) a.hold = 0; a.hold++; s.serve = s.def.auto ? .5 : .3; s.jolt = .15; this.ev.push({ e: 'sfx', s: 'beep', x: s.x, z: s.z }); return; } this.pay(a, s, a.carry); a.carry = []; a.bag = true; this.dismiss(a, s); return; }
     for (const i of a.list) if (a.want[i] > 0 && (s.stock[i] ?? 0) > 0) { this.take(a, s, i); a.want[i]--; s.serve = .26; if (!a.list.some(k => a.want[k] > 0)) s.serve = .3; return; }
     if (a.list.some(i => a.want[i] > 0)) return;
@@ -221,8 +223,8 @@ export class Sim {
 
   /* ───── staff ───── */
   private staff(a: Agent, dt: number) {
-    a.speed = this.g.teamSpeed(this.def.id) * (a.role === 'runner' ? 1.08 : 1); a.cap = this.g.teamCarry(this.def.id); const done = this.walk(a, dt); a.anim = a.v > 0 ? 'walk' : 'idle';
-    if (a.at) { const [x, z] = this.post(a.role!, a.at); if (done) { if (Math.hypot(a.x - x, a.z - z) > .3) this.go(a, x, z); this.face(a, a.at.rot * Math.PI / 2 + (a.role === 'cook' ? Math.PI : 0), dt * 8); const on = a.role === 'cook' ? a.at.busy : a.role === 'manager' ? true : a.at.queue.length > 0; if (on) a.anim = 'work'; } return; }
+    a.speed = this.g.teamSpeed(this.def.id) * (a.role === 'runner' ? 1.08 : 1); a.cap = this.g.teamCarry(this.def.id); const done = this.walk(a, dt); a.anim = a.v > 0 ? 'walk' : 'idle'; if (a.role === 'manager') return this.manager(a, dt, done);
+    if (a.at) { const [x, z] = this.post(a.role!, a.at); if (done) { if (Math.hypot(a.x - x, a.z - z) > .3) this.go(a, x, z); this.face(a, a.at.rot * Math.PI / 2 + (a.role === 'cook' ? Math.PI : 0), dt * 8); const on = a.role === 'cook' ? a.at.busy : a.at.queue.length > 0; if (on) a.anim = 'work'; } return; }
     a.hold -= dt; if (!a.job) { if (a.hold > 0) return; a.hold = .25; this.findJob(a); if (!a.job && done && a.t > 4 && !a.carry.length) { a.t = 0; if (this.rnd() < .5) this.go(a, 2 + this.rnd() * (this.W - 4), 3.1 + this.rnd() * .5, false); } return; }
     const j = a.job; j.t += dt; if (j.t > 25) return this.drop(a); if (!done) return; const s = j.phase === 'get' ? j.src! : j.dst; this.face(a, Math.atan2(s.x - a.x, s.z - a.z), dt * 9); if (rectDist(s, a.x, a.z) > 1.25) { if (!this.goCells(a, s.access)) this.drop(a); return; }
     if (a.hold > 0) return; a.hold = .13;
@@ -234,6 +236,12 @@ export class Sim {
       j.phase = 'put'; if (!this.goCells(a, j.dst.access)) this.drop(a); return;
     }
     if (a.carry.includes(j.item) && this.room(s, j.item) > 0) { this.give(a, s, j.item); return; } this.release(a); a.job = null; a.hold = 0;
+  }
+  /** The manager goes round the piles of cash and banks them. */
+  private manager(a: Agent, dt: number, done: boolean) {
+    a.speed *= 1.25; a.hold -= dt; for (const s of this.stations) if (s.cash > 0) { const [x, z] = this.cashSpot(s), near = s.def.kind === 'table' ? rectDist(s, a.x, a.z) : Math.hypot(a.x - x, a.z - z); s.held = (s.held ?? 0) + dt; if (near < 1.3 || s.held > 14) { const n = s.cash; s.cash = 0; s.held = 0; this.g.collect(n); a.t = 0; this.ev.push({ e: 'gain', x, z, n }, { e: 'bank', n }); } }
+    if (!done || a.hold > 0) return; a.hold = .5; const go = this.stations.filter(s => s.cash > 0).sort((p, q) => q.cash - p.cash)[0]; if (go) { const [x, z] = this.cashSpot(go); if (!this.go(a, x, z, false)) go.held = 99; return; }
+    const d = this.byId.get('desk'); if (d) { const [x, z] = local(d, .15, -d.d / 2 - .2); if (Math.hypot(a.x - x, a.z - z) > .5) { if (a.t > 2) this.go(a, x, z); } else { this.face(a, d.rot * Math.PI / 2, 1); a.anim = 'work'; } } else if (a.t > 6) { a.t = 0; this.go(a, 2 + this.rnd() * (this.W - 4), this.D - 2.4, false); }
   }
   private release(a: Agent) { const j = a.job; if (!j) return; if (j.src && j.phase === 'get') j.src.out = Math.max(0, j.src.out - j.n); j.dst.inc[j.item] = Math.max(0, (j.dst.inc[j.item] ?? 0) - a.cap); this.recount(); }
   private drop(a: Agent) { this.release(a); a.job = null; a.hold = .4; a.path = []; a.fin = null; }
@@ -261,7 +269,7 @@ export class Sim {
   private events(dt: number) {
     const b = this.g.b(this.def.id), n = b.done.length; if (this.rush > 0) { this.rush -= dt; if (this.rush <= 0) this.ev.push({ e: 'rush', on: false }); } else if (n >= 4 && (this.rushT -= dt) <= 0) { this.rushT = 190; this.rush = 30; this.ev.push({ e: 'rush', on: true }); }
     if (n >= 3 && (this.hotT -= dt) <= 0) { this.hotT = 150; const L = this.g.sellable(this.def.id).filter(i => i !== this.hot); if (L.length) { this.hot = L[Math.floor(this.rnd() * L.length)]; this.ev.push({ e: 'hot', item: this.hot }); } }
-    if (n >= 4) this.vipT -= dt; if (!this.gift && n >= 2 && (this.giftT -= dt) <= 0) { this.giftT = 110; for (let i = 0; i < 20; i++) { const x = 1.5 + this.rnd() * (this.W - 3), z = 2.5 + this.rnd() * (this.D - 4); if (this.grid.free(x, z) && !this.pads.some(p => Math.hypot(p.x - x, p.z - z) < 1.6)) { this.gift = { x, z, n: Math.round(Math.max(15 * this.def.scale, b.rate * .5)), born: this.t }; break; } } }
+    if (n >= 4) this.vipT -= dt;
     if ((this.wageT -= dt) <= 0) { this.wageT = 60; const staff = this.agents.filter(a => a.kind === 'staff').length, w = Math.min(this.g.s.money * .05, staff * .9 * this.def.scale); this.g.s.money -= w; this.g.s.ledger.wages += w; }
     if ((this.bucketT += dt) >= 10) { this.bucketT = 0; this.recent.unshift(0); this.recent.pop(); } if (this.t > 30) { const span = Math.min(this.t, 110 + this.bucketT), m = this.recent.reduce((a, c) => a + c, 0) / span * 60; b.rate += (m - b.rate) * Math.min(1, dt * (m > b.rate ? .06 : .006)); }
   }

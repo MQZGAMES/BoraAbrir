@@ -4,7 +4,7 @@ const fryer = (id: string, x: number): StationDef => ({ id, kind: 'producer', mo
 const table = (id: string, x: number, z: number): StationDef => ({ id, kind: 'table', model: 'table', x, z, seats: 2 });
 const SELL = ['burger', 'fries', 'soda', 'frappe'];
 export const burger: BusinessDef = {
-  id: 'burger', name: 'Smash da Esquina', kind: 'Hamburgueria', emoji: '🍔', tagline: 'Chapa quente, fila andando', challenge: 'Fila no balcão, mesas para limpar e drive-thru', mode: 'counter', scale: 1, open: 0,
+  id: 'burger', name: 'Smash da Esquina', kind: 'Hamburgueria', emoji: '🍔', tagline: 'Chapa quente, fila andando', challenge: 'Fila no balcão, mesas para limpar e drive-thru', mode: 'counter', scale: 1, open: 600,
   width: 12, depth: 13, door: 5.5, spawn: 4.2, dirty: 'trash',
   theme: { floorA: '#fff1dc', floorB: '#f4c9a0', floor: 'check', kitchenA: '#e9eef2', kitchenB: '#c9d3dc', kitchenZ: 4.4, wall: '#ffd9a8', wallLow: '#e8483f', trim: '#fff8ee', accent: '#e8483f', accent2: '#ffcb3d', sky: '#9bdcf5', ground: '#9fd66f', uniform: '#e8483f', hat: 'cap', counter: '#e8483f', lamp: 'lamp', set: 'diner', tempo: 104, key: 0 },
   roles: { cashier: 'Caixa', runner: 'Ajudante', cleaner: 'Faxineiro', cook: 'Chapeiro', manager: 'Gerente' },
@@ -27,10 +27,11 @@ export const burger: BusinessDef = {
     { id: 'grill3', label: 'Chapa nova', cost: 1200, x: 12.2, z: 1, after: ['hcash2'], add: grill('grill3', 12.2) },
     { id: 'hrun2', label: 'Ajudante', cost: 1350, x: 13.4, z: 3.3, after: ['grill3'], hire: { role: 'runner' } },
     { id: 'shake', label: 'Milk-shake', cost: 1650, x: 14.6, z: 1, after: ['hrun2', 't4'], add: { id: 'shake', kind: 'producer', model: 'frappestation', x: 14.6, z: .9, make: { out: 'frappe', time: 3, cap: 6 } } },
-    { id: 'mgr', label: 'Gerente', cost: 2000, x: 16.8, z: 4.1, after: ['shake'], add: { id: 'desk', kind: 'decor', model: 'managerdesk', x: 16.8, z: 4.1 }, hire: { role: 'manager', at: 'desk' } },
+    { id: 'mgr', label: 'Gerente', cost: 450, x: 10.9, z: 3.4, after: ['hrun1'], hire: { role: 'manager' } },
+    { id: 'desk', label: 'Escritório', cost: 1400, x: 16.8, z: 4.1, after: ['shake', 'mgr'], add: { id: 'desk', kind: 'decor', model: 'managerdesk', x: 16.8, z: 4.1 } },
     { id: 't5', label: 'Mesa', cost: 1750, x: 15.9, z: 7.6, after: ['shake'], add: table('t5', 15.9, 7.6) },
     { id: 't6', label: 'Mesa', cost: 2000, x: 15.9, z: 11, after: ['t5'], add: table('t6', 15.9, 11) },
-    { id: 'w24', label: 'Ala drive-thru', cost: 3200, x: 17.1, z: 2.4, after: ['mgr', 't6'], grow: 24 },
+    { id: 'w24', label: 'Ala drive-thru', cost: 3200, x: 17.1, z: 2.4, after: ['desk', 't6'], grow: 24 },
     { id: 'drive', label: 'Drive-thru', cost: 3400, x: 21, z: 12.2, after: ['w24'], add: { id: 'drive', kind: 'counter', model: 'window3', x: 21, z: 12.2, vehicle: 'car', auto: true, holds: ['burger', 'fries', 'soda'], cap: 12 } },
     { id: 'fryer2', label: 'Fritadeira', cost: 3600, x: 19.4, z: 1, after: ['drive'], add: fryer('fryer2', 19.4) },
     { id: 'grill4', label: 'Chapa nova', cost: 4000, x: 22, z: 1, after: ['drive'], add: grill('grill4', 22) },

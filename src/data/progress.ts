@@ -1,4 +1,4 @@
-/** Upgrades, missions, achievements, outfits: all numbers that shape progression outside the businesses. */
+/** Upgrades, missions, achievements: all numbers that shape progression outside the businesses. */
 export interface UpgradeDef { id: string; name: string; icon: string; desc: string; max: number; base: number; grow: number; fx: (lv: number) => string; }
 /** Owner: applies everywhere. Costs in cash. */
 export const OWNER: UpgradeDef[] = [
@@ -25,16 +25,7 @@ export const PERKS: (UpgradeDef)[] = [
   { id: 'p_team', name: 'Equipe motivada', icon: 'team', desc: 'Todas as equipes ficam mais rápidas', max: 10, base: 4, grow: 1.3, fx: l => `+${l * 4}%` },
   { id: 'p_sleep', name: 'Lucro dos sonhos', icon: 'zzz', desc: 'Negócios sem você rendem mais', max: 8, base: 4, grow: 1.35, fx: l => `+${l * 8}%` },
 ];
-export interface SkinDef { id: string; name: string; cost: number; shirt: string; apron: string; pants: string; hat?: string; hatColor: string; }
-export const SKINS: SkinDef[] = [
-  { id: 'start', name: 'Começo', cost: 0, shirt: '#ffcb3d', apron: '#3d6fd6', pants: '#35508f', hat: undefined, hatColor: '#ffcb3d' },
-  { id: 'sun', name: 'Verão', cost: 8, shirt: '#ff8f5a', apron: '#2fb0a5', pants: '#f2e2c6', hat: 'straw', hatColor: '#f4d08a' },
-  { id: 'chef', name: 'Chef', cost: 20, shirt: '#ffffff', apron: '#2c3e68', pants: '#3b3f4d', hat: 'chef', hatColor: '#ffffff' },
-  { id: 'neon', name: 'Neon', cost: 40, shirt: '#8a63d2', apron: '#ff5fa2', pants: '#262833', hat: 'headset', hatColor: '#7ff0c0' },
-  { id: 'boss', name: 'Chefia', cost: 70, shirt: '#2c3e68', apron: '', pants: '#22304f', hat: 'top', hatColor: '#22304f' },
-  { id: 'royal', name: 'Imperador', cost: 120, shirt: '#c9302c', apron: '#ffc63a', pants: '#5b2150', hat: 'crown', hatColor: '#ffc63a' },
-];
-export type Stat = 'served' | 'earned' | 'sold' | 'built' | 'hired' | 'cleaned' | 'upgrades' | 'vip' | 'gifts' | 'tips' | 'delivered' | 'branches' | 'complete' | 'opened' | 'days' | 'missions';
+export type Stat = 'served' | 'earned' | 'sold' | 'built' | 'hired' | 'cleaned' | 'upgrades' | 'vip' | 'tips' | 'delivered' | 'branches' | 'complete' | 'opened' | 'missions' | 'clothes' | 'managers' | 'walked';
 export interface AchDef { id: string; name: string; icon: string; stat: Stat; tiers: number[]; text: string; }
 export const ACHIEVEMENTS: AchDef[] = [
   { id: 'a_serve', name: 'Casa cheia', icon: 'team', stat: 'served', tiers: [25, 150, 600, 2000, 8000], text: 'Atenda {n} clientes' },
@@ -47,11 +38,12 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'a_vip', name: 'Tapete vermelho', icon: 'crown', stat: 'vip', tiers: [1, 15, 60], text: 'Atenda {n} clientes VIP' },
   { id: 'a_car', name: 'Pé na estrada', icon: 'car', stat: 'delivered', tiers: [10, 100, 500], text: 'Atenda {n} veículos' },
   { id: 'a_tip', name: 'Sorriso no rosto', icon: 'heart', stat: 'tips', tiers: [1e3, 1e5, 1e7], text: 'Ganhe {n} em gorjetas' },
-  { id: 'a_gift', name: 'Olho vivo', icon: 'gift', stat: 'gifts', tiers: [3, 20, 80], text: 'Pegue {n} brindes' },
-  { id: 'a_open', name: 'Empreendedor', icon: 'key', stat: 'opened', tiers: [2, 4, 6], text: 'Abra {n} negócios' },
-  { id: 'a_full', name: 'Obra completa', icon: 'trophy', stat: 'complete', tiers: [1, 3, 6], text: 'Complete {n} negócios' },
+  { id: 'a_mgr', name: 'Dinheiro na conta', icon: 'case', stat: 'managers', tiers: [1, 3, 7], text: 'Contrate {n} gerentes' },
+  { id: 'a_style', name: 'Guarda-roupa', icon: 'style', stat: 'clothes', tiers: [3, 12, 30], text: 'Compre {n} peças de roupa' },
+  { id: 'a_walk', name: 'Sola gasta', icon: 'shoe', stat: 'walked', tiers: [500, 5000, 20000], text: 'Ande {n} metros pela cidade' },
+  { id: 'a_open', name: 'Empreendedor', icon: 'key', stat: 'opened', tiers: [2, 4, 7], text: 'Abra {n} negócios' },
+  { id: 'a_full', name: 'Obra completa', icon: 'trophy', stat: 'complete', tiers: [1, 3, 7], text: 'Complete {n} negócios' },
   { id: 'a_branch', name: 'Império', icon: 'city', stat: 'branches', tiers: [1, 10, 30], text: 'Abra {n} filiais' },
   { id: 'a_miss', name: 'Missão dada', icon: 'target', stat: 'missions', tiers: [5, 30, 120], text: 'Conclua {n} missões' },
 ];
 export const levelNeed = (lv: number) => Math.round(14 * Math.pow(1.17, lv - 1) + lv * 4);
-export const DAILY = [1, 1, 2, 2, 3, 3, 5];
