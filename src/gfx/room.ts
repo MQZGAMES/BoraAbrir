@@ -1,0 +1,93 @@
+import * as THREE from 'three';
+import type { BusinessDef, Theme } from '../data/types';
+import { Builder } from './builder';
+import { model } from './models';
+import { uber } from './material';
+
+const PI = Math.PI, WHITE = '#ffffff', H = 2.9;
+type Ctx = CanvasRenderingContext2D;
+const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!] as const; };
+const tint = (c: string, k: number) => { const o = new THREE.Color(c); k > 0 ? o.lerp(new THREE.Color('#fff'), k) : o.lerp(new THREE.Color('#3a1f2c'), -k); return '#' + o.getHexString(); };
+const texture = (c: HTMLCanvasElement, repeat?: [number, number]) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); } return t; };
+let seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+/** Floor painting: pattern of the theme, kitchen zone, wear and baked shading along the walls. */
+function floorCanvas(t: Theme, W: number, D: number) {
+  const S = Math.min(64, Math.floor(2048 / W)), [c, g] = canvas(W * S, D * S); seed = 7; g.fillStyle = t.floorA; g.fillRect(0, 0, c.width, c.height);
+  const box = (x: number, y: number, w: number, h: number, col: string, r = 0) => { g.fillStyle = col; g.beginPath(); g.roundRect(x * S, y * S, w * S, h * S, r * S); g.fill(); };
+  const jitter = (col: string, k = .05) => tint(col, (rnd() - .5) * k * 2);
+  const zone = (kind: Theme['floor'], A: string, B: string, y0: number, y1: number) => {
+    g.save(); g.beginPath(); g.rect(0, y0 * S, c.width, (y1 - y0) * S); g.clip(); g.fillStyle = tint(B, -.16); g.fillRect(0, y0 * S, c.width, (y1 - y0) * S);
+    if (kind === 'check') for (let y = Math.floor(y0); y < y1; y++) for (let x = 0; x < W; x++) { const a = (x + y) & 1; box(x + .012, y + .012, .976, .976, jitter(a ? A : B, .035), .05); box(x + .07, y + .06, .86, .05, 'rgba(255,255,255,.28)', .03); }
+    else if (kind === 'tile') for (let y = Math.floor(y0); y < y1; y++) for (let x = 0; x < W; x++) { box(x + .018, y + .018, .964, .964, jitter(rnd() < .3 ? B : A, .03), .06); box(x + .08, y + .07, .84, .045, 'rgba(255,255,255,.22)', .03); }
+    else if (kind === 'wood') for (let y = Math.floor(y0 * 2); y < y1 * 2; y++) { let x = -rnd() * 3; while (x < W) { const w = 2.2 + rnd() * 1.6, col = jitter(rnd() < .5 ? A : B, .1); box(x + .01, y / 2 + .012, w - .02, .476, col, .02); g.strokeStyle = 'rgba(90,45,20,.10)'; g.lineWidth = 1.4; for (let i = 0; i < 3; i++) { const yy = (y / 2 + .1 + i * .14 + rnd() * .03) * S; g.beginPath(); g.moveTo((x + .1) * S, yy); g.bezierCurveTo((x + w * .3) * S, yy + 3, (x + w * .6) * S, yy - 3, (x + w - .1) * S, yy); g.stroke(); } box(x + .03, y / 2 + .03, w - .06, .035, 'rgba(255,255,255,.16)', .01); x += w; } }
+    else { // herringbone: each row starts one tile further, columns fill the gaps
+      const u = .36, n = 4, N = 46; g.translate(W / 2 * S, (y0 + y1) / 2 * S); g.rotate(PI / 4); const plank = (x: number, y: number, w: number, h: number) => { box(x * u + .012, y * u + .012, w * u - .024, h * u - .024, jitter(rnd() < .5 ? A : B, .11), .02); box(x * u + .03, y * u + .028, w > h ? w * u - .06 : .025, w > h ? .025 : h * u - .06, 'rgba(255,255,255,.15)'); };
+      for (let r = -N; r < N; r++) for (let k = -7; k < 7; k++) { plank(r + 2 * n * k, r, n, 1); plank(r, r - 2 * n + 1 + 2 * n * k, 1, n); }
+    }
+    g.restore();
+  };
+  if (t.kitchenZ > 0) zone('tile', t.kitchenA, t.kitchenB, 0, t.kitchenZ); zone(t.floor, t.floorA, t.floorB, t.kitchenZ, D);
+  if (t.kitchenZ > 0) { box(0, t.kitchenZ - .07, W, .14, tint(t.accent, .08)); box(0, t.kitchenZ - .07, W, .03, 'rgba(255,255,255,.35)'); }
+  const shade = (x0: number, y0: number, x1: number, y1: number, a: number) => { const k = g.createLinearGradient(x0 * S, y0 * S, x1 * S, y1 * S); k.addColorStop(0, `rgba(70,30,45,${a})`); k.addColorStop(1, 'rgba(70,30,45,0)'); g.fillStyle = k; g.fillRect(0, 0, c.width, c.height); };
+  shade(0, 0, 0, 1.3, .34); shade(0, 0, 1.3, 0, .34); shade(0, D, 0, D - .6, .2); shade(W, 0, W - .6, 0, .2); return texture(c);
+}
+const tile = (w: number, h: number, f: (g: Ctx) => void, repeat: [number, number]) => { const [c, g] = canvas(w, h); seed = 11; f(g); return texture(c, repeat); };
+const ground = (w: number, d: number, tex: THREE.Texture, x: number, z: number, y = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: .95 })); m.position.set(x, y, z); m.receiveShadow = true; return m; };
+
+/** Everything that does not move: room, façade, street and neighbourhood. */
+export class Room {
+  group = new THREE.Group(); /** Hang over tables; drawn by the view once the table below exists. */ lamps: [number, number, number, string][] = []; private disposables: { dispose(): void }[] = []; inside: THREE.Mesh; wallsIn = 0;
+  constructor(private def: BusinessDef, private W: number, font: string) {
+    const D = def.depth, t = def.theme, floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: floorCanvas(t, W, D), roughness: t.floor === 'tile' || t.floor === 'check' ? .42 : .6, envMapIntensity: 1.1 }));
+    floor.position.set(W / 2, .01, D / 2); floor.receiveShadow = true; this.group.add(floor); this.street(D);
+    const b = new Builder(); this.walls(b, D); this.decor(b); this.inside = new THREE.Mesh(b.build(), uber); this.inside.castShadow = this.inside.receiveShadow = true; this.group.add(this.inside);
+    const o = new Builder(); this.outside(o, D); for (const g of o.split()) { const out = new THREE.Mesh(g, uber); out.castShadow = out.receiveShadow = true; this.group.add(out); } this.sign(font);
+  }
+  private walls(b: Builder, D: number) {
+    const W = this.W, t = this.def.theme, k = .22, low = .5, top = tint(t.wall, .22), wl = t.wallLow, cap = t.trim;
+    const wall = (len: number, at: { x: number; z: number; ry: number }) => b.at(at, q => {
+      q.box(len, H, k, t.wall, { z: -k / 2 }, .03, 1, top).box(len, .95, .06, wl, { z: .02 }, .012, 1).box(len, .09, .11, cap, { y: .93, z: .04 }, .03, 1).box(len, .15, .1, tint(wl, -.25), { z: .04 }, .02, 1).box(len + .08, .14, k + .14, cap, { y: H - .04, z: -k / 2 }, .04, 2);
+      for (let x = -len / 2 + .5; x < len / 2 - .1; x += .5) q.box(.028, .74, .012, tint(wl, -.2), { x, y: .17, z: .052 }, .004, 1);
+      q.box(len, .05, .07, cap, { y: 2.3, z: .01 }, .015, 1);
+    });
+    wall(W + k * 2, { x: W / 2, z: 0, ry: 0 }); wall(D, { x: 0, z: D / 2, ry: PI / 2 });
+    const win = (x: number, z: number, ry: number, w = 1.5) => b.at({ x, z, ry, y: 1.22 }, q => { q.box(w + .2, 1.02, .1, cap, { z: .02 }, .03, 1).box(w, .82, .06, '#9fdcf7', { y: .1, z: .05 }, .01, 1, '#e6f9ff').box(.06, .82, .05, cap, { y: .1, z: .09 }, .01, 1).box(w, .05, .05, cap, { y: .48, z: .09 }, .01, 1).box(w + .34, .07, .24, cap, { y: -.05, z: .1 }, .02, 1); for (let i = 0; i < 2; i++) q.box(.09, .5, .012, '#ffffff', { x: -w / 2 + .28 + i * .17, y: .3, z: .083, rz: -.5 }, .004, 1); });
+    for (let z = 2.9; z < D - 1; z += 3.2) win(.0, z, PI / 2); const poster = (x: number, z: number, ry: number, c1: string, c2: string, i: number) => b.at({ x, z, ry, y: 1.28 }, q => { q.box(.66, .86, .05, cap, { z: .03 }, .02, 1).box(.56, .76, .03, c1, { y: .05, z: .05 }, .01, 1, c2); const s = [...new Set([...this.def.start, ...this.def.unlocks.flatMap(u => u.add ? [u.add] : [])].map(s => s.make?.out).filter(Boolean))] as string[]; const id = s[i % s.length], g = model(id), h = g.boundingBox!; const k = .4 / Math.max(h.max.x - h.min.x, h.max.y - h.min.y, .1); q.geo(g, WHITE, { y: .2, z: .1, s: k, sz: .5, rx: .35 }, true); });
+    for (let z = 4.5, i = 0; z < D - 1.5; z += 3.2, i++) poster(.02, z, PI / 2, t.accent, t.accent2, i);
+    // cut-away front: low walls with posts, so the room is always visible
+    const d = this.def.door, glass = (x0: number, x1: number, z: number) => { const w = x1 - x0; if (w < .2) return; b.box(w, low, .2, wl, { x: (x0 + x1) / 2, z }, .03, 1).box(w + .04, .09, .28, cap, { x: (x0 + x1) / 2, y: low, z }, .03, 1); };
+    glass(0, d - 1.1, D); glass(d + 1.1, W, D); b.box(.2, low, D, wl, { x: W, z: D / 2 }, .03, 1).box(.28, .09, D + .1, cap, { x: W, y: low, z: D / 2 }, .03, 1);
+    for (const x of [d - 1.15, d + 1.15]) b.box(.26, 1.15, .26, cap, { x, z: D }, .05, 2).ball(.15, t.accent2, { x, y: 1.26, z: D }, 14, 10); for (const [x, z] of [[W, D], [0, D]]) b.box(.3, .8, .3, cap, { x, z }, .05, 2);
+    b.box(2, .035, 1, tint(t.accent, -.25), { x: d, z: D - .62 }, .015, 1).box(1.8, .04, .8, t.accent, { x: d, z: D - .62 }, .015, 1);
+  }
+  private decor(b: Builder) { for (const d of this.def.decor) { if ((d.w ?? 0) > this.W) continue; if (d.model.startsWith('lamp')) { this.lamps.push([d.x, d.y ?? 2.5, d.z, d.model]); continue; } b.geo(model(d.model), WHITE, { x: d.x, y: d.y ?? 0, z: d.z, ry: d.rot ?? 0, s: d.s ?? 1 }, true); } }
+  private street(D: number) {
+    const g1 = this.def.theme.ground, g2 = tint(g1, .1), grass = tile(256, 256, g => { g.fillStyle = g1; g.fillRect(0, 0, 256, 256); g.fillStyle = g2; g.fillRect(0, 0, 128, 256); for (let i = 0; i < 190; i++) { const x = rnd() * 256, y = rnd() * 256; g.strokeStyle = rnd() < .5 ? tint(g1, .22) : tint(g1, -.12); g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 5, y - 5 - rnd() * 5); g.stroke(); } for (let i = 0; i < 7; i++) { const x = rnd() * 240 + 8, y = rnd() * 240 + 8; g.fillStyle = ['#fff', '#ffe98a', '#ffd0e0'][i % 3]; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + Math.cos(k * 1.257) * 3, y + Math.sin(k * 1.257) * 3, 2.1, 0, 7); g.fill(); } g.fillStyle = '#ffb52e'; g.beginPath(); g.arc(x, y, 1.9, 0, 7); g.fill(); } }, [26, 18]);
+    const walk = (rx: number, rz: number) => tile(128, 128, g => { g.fillStyle = '#d8cdc4'; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = tint('#f1e8de', (rnd() - .5) * .14); g.beginPath(); g.roundRect(x * 64 + 2, y * 64 + 2, 60, 60, 5); g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(x * 64 + 7, y * 64 + 5, 50, 3); } }, [rx, rz]);
+    const road = tile(256, 256, g => { g.fillStyle = '#6d7184'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 260; i++) { g.fillStyle = rnd() < .5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.05)'; g.fillRect(rnd() * 256, rnd() * 256, 3, 3); } g.fillStyle = '#fff4d8'; g.beginPath(); g.roundRect(40, 124, 150, 9, 4); g.fill(); g.fillStyle = '#ffd35a'; g.fillRect(0, 8, 256, 5); g.fillRect(0, 243, 256, 5); }, [22, 1]);
+    const L = 84, cx = 13; this.group.add(ground(L, 58, grass, cx, 8, -.04), ground(L, 2.2, walk(L / 1.6, 1.4), cx, D + 1.1, .0), ground(L, 2.8, road, cx, D + 3.6, -.03), ground(L, 1.5, walk(L / 1.6, 1), cx, D + 5.75, .0), ground(3.4, D + 8, walk(2, 13), -1.9, D / 2 - 4, -.01), ground(L, 3.2, walk(L / 1.6, 2), cx, -1.8, -.012));
+    const curb = new Builder(); curb.box(L, .12, .16, '#fbf4ea', { x: cx, y: -.06, z: D + 2.2 }, .03, 1).box(L, .12, .16, '#fbf4ea', { x: cx, y: -.06, z: D + 5 }, .03, 1); const m = new THREE.Mesh(curb.build(), uber); m.receiveShadow = true; this.group.add(m);
+  }
+  private outside(b: Builder, D: number) {
+    const W = this.W, k = (id: string, x: number, z: number, ry = 0, s = 1, y = 0) => b.geo(model(id), WHITE, { x, y, z, ry, s }, true); seed = 23;
+    const B = ['c:building_E_withoutBase', 'c:building_A_withoutBase', 'c:building_F_withoutBase', 'c:building_C_withoutBase', 'c:building_G_withoutBase', 'c:building_D_withoutBase', 'c:building_B_withoutBase', 'c:building_H_withoutBase'], shift = this.def.id.length, size = 2.5;
+    for (let i = 0, x = -5; x < 34; i++, x += 5.3) k(B[(i + shift) % B.length], x, -5.3, 0, size, -.28); for (let i = 0, z = -1; z < 20; i++, z += 5.2) k(B[(i * 3 + shift + 2) % B.length], -5.7, z + .6, PI / 2, size, -.28);
+    for (let x = 1.5; x < 34; x += 5.3) k('treeround', x + 1.2, -2, 0, .8); for (const [x, z] of [[-1.4, 1.5], [-1.4, 8]]) k('tree', x - .9, z, 0, .85);
+    // street furniture: only low pieces between the camera and the shop
+    for (let x = -6; x < 36; x += 9) { k('streetlamp', x + 1, D + 2, PI / 2, .9); } k('bench', W + 2.3, D + .75); k('c:firehydrant', -1.2, D + 1.9, 0, 2.4); k('bench', -3.4, D + .6, 0); k('planter', -1.6, D + .55); k('planter', W + 4.8, D + .6);
+    for (let x = -12; x < 40; x += 2.15) k('hedge', x, D + 6.9, 0, .95); for (let x = -10, i = 0; x < 40; x += 4.6, i++) { k(i % 3 === 1 ? 'ipe' : i % 3 ? 'treeround' : 'tree', x, D + 9.2 + rnd() * 1.4, rnd() * 6, .85); k('planter', x + 2.3, D + 8.2, 0, .9); } k('bench', 6, D + 7.9, PI); k('bench', 17, D + 7.9, PI);
+    // land reserved for the next expansions
+    if (W < 24) { const w = 24 - W; for (let z = .4; z < D; z += 2.05) k('fence', 24.3, z + .8, PI / 2); for (let x = W + 1.2; x < 24.2; x += 2.05) { k('fence', x, D - .15); k('fence', x, -.1); } k('forsale', W + 2, D - 1.2, .25, 1.25); for (const [x, z] of [[W + 1, D - 2.4], [W + 4.2, D - 1.3], [W + 1, 2], [W + 3.4, 6]]) k('cone', x, z); for (let i = 0; i < 5; i++) b.geo(model('c:box_A'), WHITE, { x: W + w * .55 + (i % 2) * .95, y: i > 3 ? .85 : 0, z: 3.2 + Math.floor((i % 4) / 2) * .95, s: 4 }, true); k('c:dumpster', W + w * .4, 9, .3, 3); }
+    for (const [x, z, id] of [[27.4, 2, 'treeround'], [28.5, 6.5, 'ipe'], [27.3, 10.6, 'tree'], [31, 4, 'tree'], [32, 9.4, 'treeround']] as const) k(id, x, z, 0, .9); k('bench', 26.2, 7.9, PI / 2);
+  }
+  /** Name board on top of the back wall, lit by a row of bulbs. */
+  private sign(font: string) {
+    const t = this.def.theme, [c, g] = canvas(1024, 224), w = 5.6, h = w * 224 / 1024; g.fillStyle = tint(t.accent, -.3); g.beginPath(); g.roundRect(6, 14, 1012, 204, 56); g.fill(); const k = g.createLinearGradient(0, 0, 0, 210); k.addColorStop(0, tint(t.accent, .16)); k.addColorStop(1, t.accent); g.fillStyle = k; g.beginPath(); g.roundRect(6, 4, 1012, 200, 56); g.fill(); g.lineWidth = 9; g.strokeStyle = '#fff6e4'; g.beginPath(); g.roundRect(24, 22, 976, 164, 42); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle'; let s = 124; do g.font = `800 ${s -= 4}px ${font}`; while (g.measureText(this.def.name).width > 880); g.lineJoin = 'round'; g.lineWidth = 20; g.strokeStyle = tint(t.accent, -.45); g.strokeText(this.def.name, 512, 112); g.fillStyle = '#fffaf0'; g.fillText(this.def.name, 512, 112);
+    const tex = texture(c), face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: .5 })); face.position.set(4.6, H + .82, .12); this.group.add(face); this.disposables.push(tex);
+    const b = new Builder(); b.box(w - .3, h - .3, .18, tint(t.accent, -.4), { x: 4.6, y: H + .32, z: -.02 }, .08, 2); for (const x of [-1.9, 1.9]) b.box(.14, .5, .1, '#4a4550', { x: 4.6 + x, y: H - .02, z: -.05 }, .02, 1); const m = new THREE.Mesh(b.build(), uber); m.castShadow = true; this.group.add(m); this.bulbs = Array.from({ length: 14 }, (_, i) => [4.6 - w / 2 + .35 + i * (w - .7) / 13, H + .82 + h / 2 + .06, .1]);
+  }
+  bulbs: number[][] = [];
+  dispose() { this.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const k = m.material as THREE.MeshStandardMaterial; if (k !== uber) { k.map?.dispose(); k.dispose(); } }); this.disposables.forEach(d => d.dispose()); }
+}

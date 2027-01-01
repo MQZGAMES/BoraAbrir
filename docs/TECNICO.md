@@ -1,0 +1,55 @@
+# Notas técnicas
+
+## Camadas
+
+```
+data  →  sim  →  gfx / ui / audio
+(o quê)  (regras)   (como se vê e se ouve)
+```
+
+`sim` não importa nada de `gfx` ou `ui`. Ela avança com `update(dt)` e deixa o que aconteceu em `sim.ev`; `main.ts` entrega esses eventos à cena e ao áudio. A física usa passos de até 34 ms, então o resultado não depende da taxa de quadros.
+
+## Equipe e clientes
+
+- **Caminhos:** A* em malha de 0,5 m (`grid.ts`), com custo extra em cima das filas para ninguém atravessá-las. Quem fica preso recalcula; quem não tem saída é retirado sem travar a loja.
+- **Tarefas:** cada funcionário escolhe pela falta (prateleira vazia vale mais), distância e se alguém já está a caminho. O que foi reservado não é disputado.
+- **Procura:** cliente não pede o que a loja ainda não faz, e, nas lojas de prateleira, um produto em falta não acumula mais de três pessoas esperando.
+- **Sem beco sem saída:** nenhum processo depende de dinheiro para continuar; estação seca se recupera devagar (`regen`), a lixeira aceita qualquer carga e as obras só gastam quando o jogador para em cima da marca.
+
+## Progresso e save
+
+`localStorage`, chave `boraabrir.save.v1`, com uma segunda cópia. Salva a cada 5 s, ao trocar de negócio e ao esconder a página. A leitura valida cada campo e ignora o que não conhece, então um save antigo ou danificado não derruba o jogo. Duas abas abertas: a mais antiga recarrega em vez de sobrescrever. A cópia em código (Ajustes) leva o progresso para outro aparelho.
+
+O relógio do aparelho define o lucro com o jogo fechado, com limite de horas. Não há servidor, portanto não há proteção contra quem altera o relógio ou o save.
+
+## Gráficos e desempenho
+
+- Um material para quase tudo (atlas + cor por vértice) e instâncias para itens e partes dos personagens: cerca de 110 chamadas de desenho na loja mais cheia.
+- O cenário é cortado em áreas de 11 m para não desenhar o que está fora da tela.
+- Uma luz com sombra suave e ambiente pré-filtrado. Brilhos, sombras de contato e balões são planos no mesmo atlas.
+- **Qualidade automática:** se o quadro passa de 21 ms, baixa resolução, mapa de sombras e frequência das sombras em cinco degraus. Dá para fixar em Ajustes.
+- Ícones de produtos são fotografias dos próprios modelos, feitas na abertura.
+
+## Modelos
+
+`scripts/build-assets.mjs <pasta dos kits>` lê no código quais peças `'r:...'`, `'f:...'`, `'c:...'`, `'k:...'`, `'b:...'` são usadas, junta as texturas num atlas e grava `public/assets`. Só é preciso rodar ao usar uma peça nova; os kits originais não ficam no repositório.
+
+## Testes
+
+| Arquivo | Confere |
+| --- | --- |
+| `layout.test.ts` | Nada sobreposto e tudo alcançável em cada etapa de cada mapa |
+| `save.test.ts` | Gravar, restaurar, save danificado, lucro offline, missões |
+| `play-*.test.ts` | Um robô completa cada negócio com três sementes, sem espera longa; loja completa anda sozinha |
+| `campaign.test.ts` | O jogo inteiro num só save, da primeira obra ao sexto negócio |
+
+`node scripts/play.mjs <arquivo.mjs>` abre o jogo no Chrome instalado (com `npm run dev` ligado) em qualquer tamanho de tela, com toque, capturas e coleta de erros. Em desenvolvimento, `window.bora` expõe a simulação.
+
+`sh scripts/balance.sh [minutos] [semente] [negócios]` mostra o ritmo das obras.
+
+## Limites conhecidos
+
+- O progresso vive no navegador: limpar os dados do site apaga o jogo, salvo se houver cópia em código.
+- Um jogador por aparelho; não há ranking nem nuvem.
+- Precisa de WebGL 2.
+- No iPhone, a vibração não existe no navegador e a instalação é manual (Compartilhar → Tela de Início).
