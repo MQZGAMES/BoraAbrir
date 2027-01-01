@@ -2,7 +2,9 @@ import { bizById } from '../data/businesses';
 import { AVES, BLOCKS, BOUTIQUE, BOUTIQUE_NAME, COURT, D, FOUNTAIN, FRONTS, HOUSES, LOTS, PROPS, ROAD, SAND, SEA, SQUARE, W, type Rect } from '../data/city';
 
 export const placeName = (id: string) => id === BOUTIQUE ? BOUTIQUE_NAME : bizById(id).name;
-export const placeColor = (id: string) => id === BOUTIQUE ? '#d9559b' : bizById(id).theme.accent;
+/** Same navy blue as the front of the shop. */
+const SHOP_COLOR = '#34506e';
+export const placeColor = (id: string) => id === BOUTIQUE ? SHOP_COLOR : bizById(id).theme.accent;
 const r = ({ x0, z0, x1, z1 }: Rect, c: string, rx = 0, more = '') => `<rect x="${x0}" y="${z0}" width="${x1 - x0}" height="${z1 - z0}" rx="${rx}" fill="${c}" ${more}/>`;
 /** The town from above, drawn from the same numbers as the 3D scene. */
 export function townSvg(open: (id: string) => boolean) {

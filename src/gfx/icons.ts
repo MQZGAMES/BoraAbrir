@@ -11,6 +11,7 @@ export class Icons {
   constructor(private r: THREE.WebGLRenderer, env: THREE.Texture) {
     this.scene.environment = env; this.scene.environmentIntensity = .6; const sun = new THREE.DirectionalLight(0xfff4e0, 2.6); sun.position.set(2, 6, 5); this.scene.add(sun, new THREE.HemisphereLight(0xffffff, 0xffd9b8, 1.2)); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), uber); this.spin.add(this.mesh); this.scene.add(this.spin);
   }
+  set env(t: THREE.Texture) { this.scene.environment = t; }
   theme = { counter: '#e8483f', set: 'diner' }; private crowd: Crowd | null = null; private faces = new Map<string, string>();
   /** Station model in the colours of the current shop. */
   variant(m: string) { return m === 'counter3' || m === 'window3' ? `${m}@${this.theme.counter}` : m === 'table' || m === 'table4' ? `${m}@${this.theme.set}` : m; }

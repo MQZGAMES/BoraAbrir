@@ -26,7 +26,7 @@ interface InstallEvent extends Event { prompt(): Promise<void>; }
 
 async function start() {
   await Promise.all([loadAssets(k => bar(.1 + k * .6)), ...[600, 700, 800].map(w => document.fonts.load(`${w} 40px ${FONT}`, 'Aç1'))]); bar(.78); await new Promise(r => setTimeout(r));
-  const now = Date.now(), game = new Game(store.load(now)), s = game.s, stage = new Stage($('c') as HTMLCanvasElement), icons = new Icons(stage.r, stage.env), sound = new Sound(); makeAtlas(icons, FONT); bar(.92); await new Promise(r => setTimeout(r));
+  const now = Date.now(), game = new Game(store.load(now)), s = game.s, stage = new Stage($('c') as HTMLCanvasElement), icons = new Icons(stage.r, stage.env), sound = new Sound(); stage.onEnv = t => { icons.env = t; }; makeAtlas(icons, FONT); bar(.92); await new Promise(r => setTimeout(r));
   // Exactly one of these three places is alive at a time; the buildings of the town are kept between visits.
   let sim: Sim | null = null, shop: ShopView | null = null, city: CitySim | null = null, town: CityView | null = null, studio: Studio | null = null, scape: Cityscape | null = null;
   let frozen = false, stale = false, install: InstallEvent | null = null, busy = false, target = '', quiet = 0, hint: Hint | null = null, lastKey = '', cand = '', forced = 0, think = 0, hudT = 0, saveT = 0, saves = 0, walked = 0, padWait = 0, pick = 0, pickT = 0, last = performance.now();
@@ -79,7 +79,9 @@ async function start() {
     else if (city && town) { const now = city, view = town; for (let left = real; left > 1e-4;) { const dt = Math.min(.034, left); left -= dt; now.update(dt); for (const e of now.ev.splice(0)) { view.on(e); street(e); } } lead(now, view, real); view.update(real); stage.follow(now.player.x, now.player.z, real); }
     else if (studio) { game.background(real); s.played += real; studio.update(real); stage.follow(0, 0, real); }
     if (game.notices.length) for (const n of game.notices.splice(0)) { ui.notice(n); const v = shop ?? town; if (n.t === 'complete') v?.celebrate(150); if (n.t === 'level') v?.celebrate(30); }
-    stage.render(real); if ((hudT -= real) <= 0 || Math.abs(s.money - seen) > .5) { ui.tick(Math.max(real, .016)); seen = s.money; hudT = .1; } if ((saveT += real) > 5) { saveT = 0; save(++saves % 12 === 0); }
+    if ((hudT -= real) <= 0 || Math.abs(s.money - seen) > .5) { ui.tick(Math.max(real, .016)); seen = s.money; hudT = .1; }
+    // Menu pictures are photographed on this same canvas, so the scene is always drawn last.
+    ui.pictures(); stage.render(real); if ((saveT += real) > 5) { saveT = 0; save(++saves % 12 === 0); }
   };
   let seen = s.money; const back = () => { if (stale) return location.reload(); const o = game.offline(Date.now()); if (o) ui.offline(o); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { save(true); sound.hush(true); } else { sound.hush(false); last = performance.now(); back(); } }); addEventListener('pagehide', () => save(true)); store.onForeign(() => { stale = true; if (!document.hidden) location.reload(); });

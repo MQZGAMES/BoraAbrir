@@ -10,7 +10,7 @@ export const W = 96, D = 75, EDGE = { x0: 1.1, x1: 94.9, z0: 7, z1: 73.2 };
 export const FRONTS = [13, 33, 53], AVES = [32, 64];
 export const BLOCKS: [number, number][] = [[4, 28], [36, 60], [68, 92]];
 export const ROAD = { from: 3, to: 8, /** half width of an avenue road */ half: 2.5, /** …and of its pavement */ walk: 4 };
-export const BOUTIQUE = 'boutique', BOUTIQUE_NAME = 'Ateliê Bem Vestir';
+export const BOUTIQUE = 'boutique', BOUTIQUE_NAME = 'Loja Bem Vestir';
 const lot = (id: string, x0: number, x1: number, row: number, deep = 7): Lot => ({ id, x0, x1, z0: FRONTS[row] - deep, z1: FRONTS[row], door: (x0 + x1) / 2, front: FRONTS[row] });
 export const LOTS: Lot[] = [
   { id: 'cart', x0: 50.4, x1: 56.2, z0: 28.6, z1: 30.2, door: 52, front: 30.2, plaza: true },

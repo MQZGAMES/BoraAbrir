@@ -17,7 +17,7 @@ export class CityView extends World {
   constructor(readonly sim: CitySim, stage: Stage, readonly scape: Cityscape) {
     super(stage, 110); this.group.add(scape.group); this.look = lookOf(sim.g.s.look, false); stage.mood('#a5def6', '#8ecf6b'); stage.view(1.34); this.refresh(); let id = 9000; const add = (kind: Extra['kind'], look: Look, x: number, z: number, yaw: number, y = 0) => this.extras.push({ id: ++id, look, kind, x, z, yaw, y, v: 0, phase: id, size: look.size });
     PROPS.filter(p => p.m === 'beachchair').forEach((p, i) => { if (i % 3 !== 1) add('sun', beachLook(i * 7 + 3), p.x, p.z + .12, (p.ry ?? 0), .16); }); for (const p of PROPS) if (p.m === 'kiosk') { add('chat', beachLook(p.x | 0), p.x - .7, p.z + 1.5, 2.9); add('chat', beachLook((p.x | 0) + 5), p.x + .5, p.z + 1.65, -2.7); }
-    for (const s of [-1, 1]) add('volley', beachLook(s + 40), 18.8 + s * 2.6, 70.3, -s * PI / 2); for (let i = 0; i < 4; i++) { const k = randomLook(i * 31 + 5); k.size = .74; k.beard = false; k.moustache = false; k.shirt = k.stripe = i % 2 ? '#ffcb3d' : '#3d7fe0'; add('kick', k, COURT.x0 + 2 + i * 2.3, 47 + i % 2 * 3, 0); }
+    for (const s of [-1, 1]) add('volley', beachLook(s + 40), 18.8 + s * 2.6, 70.3, -s * PI / 2); for (let i = 0; i < 4; i++) { const k = randomLook(i * 31 + 5); k.size = .74; k.beard = undefined; k.shirt = k.stripe = i % 2 ? '#ffcb3d' : '#3d7fe0'; add('kick', k, COURT.x0 + 2 + i * 2.3, 47 + i % 2 * 3, 0); }
   }
   get me() { return this.sim.player; }
   refreshPlayer() { this.look = lookOf(this.sim.g.s.look, false); this.squash = .25; }

@@ -13,7 +13,7 @@
 - **Controle direto:** arraste em qualquer lugar da tela (ou use WASD/setas). Não há botão de ação: chegar perto pega, entrega, atende, limpa e recolhe o dinheiro. Roda do mouse ou pinça aproximam a câmera.
 - **Equipe com IA:** caixas, cozinheiros, repositores, garçons e auxiliares de limpeza acham o caminho, dividem tarefas sem repetir, percebem o que está faltando e desviam uns dos outros.
 - **Gerente:** sem ele, o lucro espera no caixa de cada loja até você passar por lá (até 2 h com você longe). Com ele, o dinheiro de todas cai direto na conta, mesmo com o jogo fechado.
-- **Loja de roupas:** corpo masculino ou feminino, tons de pele, cabelos e barba, camisas, calças, saias, ternos, vestidos, moda praia, calçados, chapéus, óculos, brincos, colares, relógios e pulseiras, com cores. Prove antes de pagar; só aparência, sem vantagem no jogo.
+- **Loja de roupas:** corpo masculino ou feminino, oito rostos, oito estilos de barba, cabelos, tons de pele, camisas, calças, saias, ternos, vestidos, moda praia, calçados, chapéus, óculos, brincos, colares, relógios e pulseiras, com cores. Prove antes de pagar; só aparência, sem vantagem no jogo.
 - **Evolução:** obras no próprio cenário, expansão do salão, 10 níveis por equipamento, treinos da equipe, melhorias do dono, vantagens permanentes por estrelas e filiais sem limite depois de completar um negócio.
 - **Economia:** ingredientes, salários, gorjetas, produto em alta, horário de pico, lucro dos negócios enquanto você está em outro ou com o jogo fechado, e um painel de finanças.
 - **Objetivos:** missões sem prazo, conquistas em níveis e nível do dono, que pagam em estrelas. Dinheiro só vem dos negócios: não há presentes nem prêmio diário.
