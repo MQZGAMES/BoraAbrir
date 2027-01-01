@@ -9,6 +9,17 @@ data  →  sim  →  gfx / ui / audio
 
 `sim` não importa nada de `gfx` ou `ui`. Ela avança com `update(dt)` e deixa o que aconteceu em `sim.ev`; `main.ts` entrega esses eventos à cena e ao áudio. A física usa passos de até 34 ms, então o resultado não depende da taxa de quadros.
 
+## Cidade
+
+- `data/city.ts` descreve ruas, lotes, casas, objetos e faixas uma só vez; a simulação, o cenário 3D, o minimapa e o mapa leem os mesmos números.
+- `sim/city.ts` move o jogador, os moradores e os carros (que param para pedestres e no semáforo) e avisa com eventos: chegou a um lugar, recolheu o caixa. O número de moradores cresce com os negócios abertos.
+- Só uma cena existe por vez (loja, cidade ou provador). `main.ts` troca entre elas atrás da cortina; a loja que ficou para trás rende pela mesma conta de sempre (`passive`).
+- **Dinheiro parado:** sem gerente, o lucro de uma loja fica em `till` até o jogador passar pela porta; com gerente vai para a conta. Missões, níveis e conquistas pagam só estrelas; há um teste para isso.
+
+## Personagem e roupas
+
+Cada peça é uma linha em `data/wardrobe.ts`: lugar do corpo, preço, cores e as partes 3D que usa. `readLook` valida o que vem do save. O provador trabalha numa cópia do visual: sair sem pagar descarta a prova.
+
 ## Equipe e clientes
 
 - **Caminhos:** A* em malha de 0,5 m (`grid.ts`), com custo extra em cima das filas para ninguém atravessá-las. Quem fica preso recalcula; quem não tem saída é retirado sem travar a loja.
@@ -18,7 +29,7 @@ data  →  sim  →  gfx / ui / audio
 
 ## Progresso e save
 
-`localStorage`, chave `boraabrir.save.v1`, com uma segunda cópia. Salva a cada 5 s, ao trocar de negócio e ao esconder a página. A leitura valida cada campo e ignora o que não conhece, então um save antigo ou danificado não derruba o jogo. Duas abas abertas: a mais antiga recarrega em vez de sobrescrever. A cópia em código (Ajustes) leva o progresso para outro aparelho.
+`localStorage`, chave `boraabrir.save.v1`, com uma segunda cópia. Salva a cada 5 s, ao trocar de negócio e ao esconder a página. A leitura valida cada campo e ignora o que não conhece, então um save antigo ou danificado não derruba o jogo. Saves da versão 1 entram na cidade com tudo o que tinham, mais o carrinho. Duas abas abertas: a mais antiga recarrega em vez de sobrescrever. A cópia em código (Ajustes) leva o progresso para outro aparelho.
 
 O relógio do aparelho define o lucro com o jogo fechado, com limite de horas. Não há servidor, portanto não há proteção contra quem altera o relógio ou o save.
 
@@ -41,7 +52,8 @@ O relógio do aparelho define o lucro com o jogo fechado, com limite de horas. N
 | `layout.test.ts` | Nada sobreposto e tudo alcançável em cada etapa de cada mapa |
 | `save.test.ts` | Gravar, restaurar, save danificado, lucro offline, missões |
 | `play-*.test.ts` | Um robô completa cada negócio com três sementes, sem espera longa; loja completa anda sozinha |
-| `campaign.test.ts` | O jogo inteiro num só save, da primeira obra ao sexto negócio |
+| `campaign.test.ts` | O jogo inteiro num só save, do carrinho ao último negócio |
+| `city.test.ts` | Lotes sem sobreposição, todas as portas alcançáveis a pé, ninguém atravessa parede, trânsito sem batida, caixa e gerente |
 
 `node scripts/play.mjs <arquivo.mjs>` abre o jogo no Chrome instalado (com `npm run dev` ligado) em qualquer tamanho de tela, com toque, capturas e coleta de erros. Em desenvolvimento, `window.bora` expõe a simulação.
 

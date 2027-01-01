@@ -21,7 +21,7 @@ export class CitySim {
   input = { x: 0, z: 0 }; t = 0; ev: CityEv[] = []; player = { x: 0, z: 0, yaw: 0, v: 0, speed: 6 }; walkers: Walker[] = []; cars: Car[] = []; /** place the player is standing next to */ near: Lot | null = null; private armed = false; private nid = 1; private bumped = 0;
   constructor(public g: Game, from = g.s.cur, private rnd: () => number = Math.random) {
     const o = outside(from); this.player.x = o.x; this.player.z = o.z; this.player.yaw = 0; this.near = this.closest();
-    for (let i = 0; i < ROUTES.length * 2; i++) this.cars.push(this.car(i % ROUTES.length, this.rnd())); this.populate();
+    for (let i = 0; i < ROUTES.length * 2; i++) { let c = this.car(i % ROUTES.length, this.rnd()); for (let n = 0; n < 40 && this.cars.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 6.5); n++) c = this.car(i % ROUTES.length, this.rnd()); this.cars.push(c); } this.populate();
   }
   /** More businesses, more people in the streets. */
   get crowd() { return 20 + 5 * LOTS.filter(l => this.isOpen(l.id)).length; }
@@ -80,7 +80,7 @@ export class CitySim {
     const P = PATHS[c.route], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw); let want = c.max, who = ''; c.rude -= dt; c.honk -= dt;
     for (const k of P.stops) { const d = k.s - c.s; if (d > -.3 && d < 7 && this.green !== k.axis) { want = Math.min(want, Math.max(0, d - .1) * 1.3); who = 'light'; } }
     const see = (x: number, z: number, gap: number, side: number, id: string) => { const dx = x - c.x, dz = z - c.z, f = dx * sn + dz * cs, l = Math.abs(dx * cs - dz * sn); if (f > 0 && f < gap + 4 && l < side) { const v = Math.max(0, f - gap) * 1.5; if (v < want) { want = v; who = id; } } };
-    see(this.player.x, this.player.z, CAR.l + 1.1, CAR.w + .55, 'you'); for (const w of this.walkers) if (!w.away && Math.abs(w.x - c.x) + Math.abs(w.z - c.z) < 8) see(w.x, w.z, CAR.l + .9, CAR.w + .3, 'walker'); if (c.rude <= 0) for (const o of this.cars) if (o !== c && Math.abs(o.x - c.x) + Math.abs(o.z - c.z) < 11) see(o.x, o.z, CAR.l * 2 + .9, CAR.w + .75, 'car');
+    see(this.player.x, this.player.z, CAR.l + 1.1, CAR.w + .55, 'you'); for (const w of this.walkers) if (!w.away && Math.abs(w.x - c.x) + Math.abs(w.z - c.z) < 8) see(w.x, w.z, CAR.l + .9, CAR.w + .3, 'walker'); for (const o of this.cars) if (o !== c && (c.rude <= 0 || Math.cos(o.yaw - c.yaw) > .5) && Math.abs(o.x - c.x) + Math.abs(o.z - c.z) < 11) see(o.x, o.z, CAR.l * 2 + .9, CAR.w + .75, Math.cos(o.yaw - c.yaw) > .5 ? 'queue' : 'car');
     c.v += Math.max(-9 * dt, Math.min(3.2 * dt, want - c.v)); if (c.v < .15) { c.v = want < .15 ? 0 : c.v; c.stuck += dt; } else c.stuck = 0; if (c.stuck > 6 && who === 'car') { c.rude = 2; c.stuck = 0; } if (who === 'you' && c.stuck > 1.1 && c.honk <= 0) { c.honk = 3.5; this.ev.push({ e: 'honk', x: c.x, z: c.z }); }
     c.s += c.v * dt; if (c.s >= P.len - 1.5) { if (this.cars.some(o => o !== c && o.route === c.route && o.s < 9)) c.s = P.len - 1.6; else { c.s = 0; c.kind = this.int(5); c.max = 5.2 + this.rnd() * 1.8; } } this.place(c);
   }

@@ -32,7 +32,11 @@ describe('walking in town', () => {
   it('collects the till when passing by a shop without a manager', () => { const g = new Game(newSave()); g.s.money = 1e6; g.open('burger'); g.s.biz.burger.till = 500; const c = new CitySim(g, 'burger', rng(7)), cash = g.s.money; c.update(.034); expect(c.ev.some(e => e.e === 'till' && e.id === 'burger')).toBe(true); expect(g.s.money).toBeGreaterThanOrEqual(cash + 500); });
 });
 describe('street life', () => {
-  it('cars flow, stop for people and do not overlap', () => {
+  it('cars never drive into each other', () => {
+    let over = 0, n = 0, start = 0; for (let seed = 1; seed < 9; seed++) { const g = new Game(newSave()), c = new CitySim(g, 'cart', rng(seed)); c.player.x = 2; c.player.z = 24; const ends = (k: { x: number; z: number; yaw: number }) => [-.85, .85].map(d => [k.x + Math.sin(k.yaw) * d, k.z + Math.cos(k.yaw) * d]); for (let i = 0; i < 2400; i++) { if (i % 10 === 0) for (const [j, a] of c.cars.entries()) for (const b of c.cars.slice(j + 1)) { n++; if (ends(a).some(p => ends(b).some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.25))) { over++; if (!i) start++; } } c.update(.05); } }
+    expect(start).toBe(0); expect(over / n).toBeLessThan(.0005);
+  });
+  it('cars flow and stop for people', () => {
     const c = fresh(); c.player.x = 2; c.player.z = 24; let moved = 0, hits = 0, n = 0; const from = c.cars.map(k => k.s); for (let i = 0; i < 6000; i++) { c.update(.05); if (i % 10) continue; for (const k of c.cars) { n++; for (const w of c.walkers) { if (w.away) continue; const dx = w.x - k.x, dz = w.z - k.z, f = dx * Math.sin(k.yaw) + dz * Math.cos(k.yaw), l = dx * Math.cos(k.yaw) - dz * Math.sin(k.yaw); if (Math.abs(f) < 1.7 && Math.abs(l) < .7 && k.v > .5) hits++; } } } c.cars.forEach((k, i) => { if (Math.abs(k.s - from[i]) > 3) moved++; });
     expect(moved).toBeGreaterThan(c.cars.length * .7); expect(hits / n).toBeLessThan(.004);
   });

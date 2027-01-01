@@ -6,10 +6,12 @@ import { fmt } from '../sim/game';
 import { Builder, type T } from './builder';
 import type { Icons } from './icons';
 import { uber } from './material';
-import { model } from './models';
+import { lite, model } from './models';
 import { OUTFIT } from './outfit';
 import { board, canvas, grassTile, reseed, rnd, roadTile, texture, tile, tint, walkTile } from './room';
 
+/** Street furniture that is repeated many times, in a lighter version. */
+const LITE: Record<string, number> = { planter: 26, streetlamp: 60, trafficlight: 60, beachchair: 40, bench: 52, surfboards: 32, kiosk: 52 };
 const PI = Math.PI, WHITE = '#ffffff', FAR = { x0: -44, x1: 140, z0: -36 };
 /** What stands on the roof of each business and the products in its windows. */
 export const HERO: Record<string, string[]> = { cart: ['hotdog', 'pastel', 'cana'], burger: ['burger', 'fries', 'soda'], bakery: ['croissant', 'cake', 'donut'], market: ['fruit', 'milk', 'cheese'], cafe: ['coffee', 'waffle', 'cakeslice'], pizza: ['pizza', 'pizzabox', 'pizza'], restaurant: ['steakdish', 'dinnerdish', 'stewdish'], [BOUTIQUE]: [] };
@@ -43,7 +45,7 @@ function house(b: Builder, h: House, i: number) {
     else { hip(q, w, d, 1.15, h.roof, { y: top, z: -d / 2 }); if (h.floors > 1) { q.box(w * .7, .1, .72, trim, { y: F - .02, z: .3 }, .03, 1).box(w * .7, .05, .05, h.door, { y: F + .62, z: .62 }, .015, 1); for (let k = 0; k <= 8; k++) q.box(.045, .6, .045, h.door, { x: -w * .35 + k * w * .7 / 8, y: F + .04, z: .62 }, .01, 1); for (const s of [-1, 1]) q.box(.05, .05, .6, h.door, { x: s * w * .35, y: F + .62, z: .33 }, .01, 1); } }
   });
 }
-const giant = (b: Builder, id: string, size: number, t: T) => { const g = model(id), h = g.boundingBox!, s = size / Math.max(h.max.x - h.min.x, h.max.y - h.min.y, .1); b.at(t, q => q.geo(g, WHITE, { s, y: -h.min.y * s, x: -(h.max.x + h.min.x) / 2 * s }, true)); };
+const giant = (b: Builder, id: string, size: number, t: T) => { const g = size < 1 ? lite(id, 9) : model(id), h = g.boundingBox!, s = size / Math.max(h.max.x - h.min.x, h.max.y - h.min.y, .1); b.at(t, q => q.geo(g, WHITE, { s, y: -h.min.y * s, x: -(h.max.x + h.min.x) / 2 * s }, true)); };
 /** Clothes on a stand. */
 const mannequin = (b: Builder, t: T, parts: [string, string][]) => b.at(t, q => { q.cyl(.2, .2, .05, '#ffc63a', {}, .015, 14).cyl(.025, .025, .45, '#ffc63a', { y: .03 }, .005, 8); for (const [id, c] of parts) { const g = new Builder(); OUTFIT[id](g); q.geo(g.build(), c, { y: .44 }); } q.ball(.09, '#ffe3cf', { y: .95, sy: 1.2 }, 10, 8); });
 /** A business seen from the street. Origin at the door; the building goes back from z = 0. */
@@ -117,7 +119,7 @@ export class Cityscape {
     for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: foamTex(), transparent: true, depthWrite: false, toneMapped: false })); m.position.set(mid, .012 + i * .006, SEA); m.renderOrder = 1; this.foam.push(m); this.group.add(m); }
   }
   private things() {
-    const cells = new Map<string, Builder>(), at = (x: number, z: number) => { const k = Math.floor(x / 15) + ',' + Math.floor(z / 15); let b = cells.get(k); if (!b) cells.set(k, b = new Builder()); return b; }, k = (id: string, x: number, z: number, ry = 0, s = 1, y = 0) => at(x, z).geo(model(id), WHITE, { x, y, z, ry, s }, true);
+    const cells = new Map<string, Builder>(), at = (x: number, z: number) => { const k = Math.floor(x / 15) + ',' + Math.floor(z / 15); let b = cells.get(k); if (!b) cells.set(k, b = new Builder()); return b; }, k = (id: string, x: number, z: number, ry = 0, s = 1, y = 0) => at(x, z).geo(LITE[id] ? lite(id, LITE[id]) : model(id), WHITE, { x, y, z, ry, s }, true);
     HOUSES.forEach((h, i) => house(at((h.x0 + h.x1) / 2, h.z1 - 3), h, i)); for (const p of PROPS) k(p.m, p.x, p.z, p.ry ?? 0, p.s ?? 1, p.y ?? 0); k('fountain', FOUNTAIN.x, FOUNTAIN.z);
     // front gardens of the houses, skyline behind the town and low green at the sides, never in front of the camera
     HOUSES.forEach((h, i) => { const cx = (h.x0 + h.x1) / 2, w = h.x1 - h.x0; if (FRONTS.includes(h.z1)) return; for (const s of [-1, 1]) at(cx, h.z1).ball(.24, '#4fa348', { x: cx + s * (w / 2 - .3), y: .18, z: h.z1 + .3 }, 9, 7).ball(.18, i % 2 ? '#ff9ab0' : '#ffd24a', { x: cx + s * (w / 2 - .62), y: .15, z: h.z1 + .28 }, 8, 6); });
