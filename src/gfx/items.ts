@@ -10,6 +10,7 @@ export function itemH(id: string) { let h = heights.get(id); if (h === undefined
 /** Every loose object of the world (products, bills, vehicles): one draw call per type. */
 export class Items {
   group = new THREE.Group(); private m = new Map<string, THREE.InstancedMesh>(); private n = new Map<string, number>();
+  dispose() { for (const m of this.m.values()) m.dispose(); }
   begin() { for (const k of this.n.keys()) this.n.set(k, 0); }
   add(id: string, x: number, y: number, z: number, yaw = 0, s = 1, rx = 0, rz = 0, sy = 1) {
     let m = this.m.get(id), i = this.n.get(id) ?? 0;

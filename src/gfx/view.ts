@@ -1,39 +1,34 @@
 import * as THREE from 'three';
-import { SKINS } from '../data/progress';
 import { SHAPES, type Pile } from '../data/shapes';
 import { fmt } from '../sim/game';
 import { local, type Agent, type Ev, type Sim, type Station } from '../sim/sim';
-import { Crowd, handSpot, randomLook, type Look, type Pose } from './characters';
+import { handSpot, lookOf, randomLook, type Look, type Pose } from './characters';
 import type { Icons } from './icons';
-import { itemH, Items } from './items';
+import { itemH } from './items';
 import { model } from './models';
 import { uber } from './material';
 import { Pads } from './pads';
 import { Room } from './room';
-import { Sprites } from './sprites';
 import type { Stage } from './stage';
+import { CARS, World } from './world';
 
 const PI = Math.PI, LEVELS = 6;
 interface Flight { item: string; fx: number; fy: number; fz: number; to: string; t: number; d: number; wait: number; spin: number; cash?: boolean; }
-interface Part { id: string; x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; t: number; d: number; s0: number; s1: number; c: string; a: number; rot: number; vr: number; over: boolean; drag: number; }
 interface Body { look: Look; phase: number; lx: number; lz: number; vx: number; vz: number; px: number; pz: number; squash: number; emote: string; et: number; bub: number; lean: number; n: number; }
-interface Float { text: string; x: number; y: number; z: number; t: number; c: string; s: number; }
 const SMOKE: Record<string, { x: number; y: number; z: number; c: string; every: number; s: number }> = {
   grill: { x: -.3, y: 1.2, z: 0, c: '#ffffff', every: .22, s: .5 }, fryer: { x: -.2, y: 1.2, z: 0, c: '#fff6dc', every: .3, s: .42 }, donutfryer: { x: -.35, y: 1.25, z: 0, c: '#fff6dc', every: .35, s: .42 }, bakeoven: { x: -.5, y: 2.3, z: -.2, c: '#ffffff', every: .3, s: .6 }, pizzaoven: { x: -.5, y: 2.5, z: -.4, c: '#e8e0e0', every: .22, s: .7 }, roastoven: { x: -.5, y: 2, z: 0, c: '#ffffff', every: .35, s: .5 }, chefstove: { x: -.7, y: 1.7, z: -.1, c: '#ffffff', every: .22, s: .5 }, stewstove: { x: -.55, y: 1.8, z: -.2, c: '#fff1e0', every: .25, s: .55 }, espresso: { x: -.25, y: 1.7, z: 0, c: '#ffffff', every: .3, s: .4 }, wafflestation: { x: -.4, y: 1.35, z: 0, c: '#fff6dc', every: .35, s: .42 }, sink: { x: -.2, y: 1.2, z: .1, c: '#d4f2ff', every: .25, s: .24 }, mixer: { x: -.35, y: 1.5, z: .1, c: '#fffaf0', every: .5, s: .3 },
 };
-const CARS = ['c:car_hatchback', 'c:car_sedan', 'c:car_stationwagon', 'c:car_taxi', 'c:car_police'], CONF = ['#ff5f6d', '#ffcb3d', '#56c8f0', '#6ccf73', '#b58cf2', '#ff94b8'];
 const seatItem = new Map<string, number>();
 
 /** Draws one running shop. Reads the simulation every frame and reacts to its events; never changes it. */
-export class ShopView {
-  group = new THREE.Group(); room: Room; crowd = new Crowd(72); items = new Items(); pads: Pads; flat = new Sprites(420, { flat: true, order: 1 }); air = new Sprites(420, { order: 6 }); over = new Sprites(420, { over: true, order: 9 });
-  /** Where the floating arrow points. */
-  guide: { x: number; z: number; y: number } | null = null; t = 0; private mesh = new Map<string, THREE.Mesh>(); private body = new Map<number, Body>(); private fl: Flight[] = []; private parts: Part[] = []; private floats: Float[] = []; private smoke = new Map<string, number>(); private dry = new Map<string, number>(); private trim: THREE.InstancedMesh; private arrow: THREE.Mesh; private traffic = [{ x: -20, id: 1, v: 6 }, { x: 14, id: 3, v: 5.2 }]; private roomT = 9; private cashFrom: Flight[] = [];
-  constructor(public sim: Sim, private stage: Stage, private icons: Icons, private font: string) {
-    const th = sim.def.theme; icons.theme = { counter: th.counter, set: th.set }; stage.mood(th.sky, th.ground); this.room = new Room(sim.def, sim.W, font); this.pads = new Pads(icons, font, th.accent, r => this.uniform(r, 7), () => sim.W, sim.D); this.trim = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .25, metalness: .75 }), 40); this.trim.frustumCulled = false; this.trim.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(120), 3); this.trim.receiveShadow = true; this.arrow = new THREE.Mesh(model('arrow'), uber); this.arrow.castShadow = true;
-    this.group.add(this.room.group, this.crowd.group, this.items.group, this.pads.group, this.flat.mesh, this.air.mesh, this.over.mesh, this.trim, this.arrow); stage.scene.add(this.group);
+export class ShopView extends World {
+  room: Room; pads: Pads; private mesh = new Map<string, THREE.Mesh>(); private body = new Map<number, Body>(); private fl: Flight[] = []; private smoke = new Map<string, number>(); private dry = new Map<string, number>(); private trim: THREE.InstancedMesh; private traffic = [{ x: -20, id: 1, v: 6 }, { x: 14, id: 3, v: 5.2 }]; private roomT = 9; private cashFrom: Flight[] = [];
+  constructor(public sim: Sim, stage: Stage, private icons: Icons, private font: string) {
+    super(stage); const th = sim.def.theme; icons.theme = { counter: th.counter, set: th.set }; stage.mood(th.sky, th.ground); this.room = new Room(sim.def, sim.W, font); this.pads = new Pads(icons, font, th.accent, r => this.uniform(r, 7), () => sim.W, sim.D); this.trim = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .25, metalness: .75 }), 40); this.trim.frustumCulled = false; this.trim.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(120), 3); this.trim.receiveShadow = true;
+    this.group.add(this.room.group, this.pads.group, this.trim);
   }
-  dispose() { this.stage.scene.remove(this.group); this.room.dispose(); }
+  override dispose() { super.dispose(); this.room.dispose(); this.pads.update([], null, 0, 0, 0); this.trim.dispose(); }
+  get me() { return this.sim.player; }
 
   /* ───── looks ───── */
   uniform(role: string, seed: number): Look {
@@ -41,7 +36,7 @@ export class ShopView {
     if (role === 'manager') return { ...l, shirt: '#2f3650', pants: '#262b40', tie: th.accent, glasses: true, hat: undefined, shoes: '#2b2230' }; if (role === 'cook') return { ...l, shirt: '#ffffff', apron: th.accent, hat: 'chef', hatColor: '#ffffff', pants: '#3b3f4d' }; if (role === 'cleaner') return { ...l, shirt: '#8fd3f0', apron: '#3f8fe0', hat: 'cap', hatColor: '#3f8fe0', pants: '#3d5288' };
     return { ...l, shirt: '#fff8ee', apron: th.uniform, hat: th.hat, hatColor: th.hat === 'chef' || th.hat === 'baker' ? '#ffffff' : th.uniform, pants: '#3d4a68' };
   }
-  playerLook(): Look { const k = SKINS.find(s => s.id === this.sim.g.s.skin)!; return { skin: '#f2bd93', hair: 'h_short', hairColor: '#4a2f22', shirt: k.shirt, apron: k.apron || undefined, pants: k.pants, hat: k.hat, hatColor: k.hatColor, shoes: '#ffffff', size: 1.1, tie: k.id === 'boss' ? '#ffc63a' : undefined }; }
+  playerLook(): Look { return lookOf(this.sim.g.s.look); }
   refreshPlayer() { const b = this.body.get(this.sim.player.id); if (b) { b.look = this.playerLook(); b.squash = .25; this.poof(this.sim.player.x, this.sim.player.z, 8); } }
   private of(a: Agent) { let b = this.body.get(a.id); if (!b) { b = { look: a.kind === 'player' ? this.playerLook() : a.kind === 'staff' ? this.uniform(a.role!, a.look % 9999) : randomLook(a.look), phase: a.id, lx: 0, lz: 0, vx: 0, vz: 0, px: a.x, pz: a.z, squash: 0, emote: '', et: 9, bub: 0, lean: 0, n: 0 }; if (a.vip) { b.look.hat = 'crown'; b.look.hatColor = '#ffc63a'; b.look.shirt = '#8a3fb5'; b.look.size = 1.04; b.look.beard = false; } this.body.set(a.id, b); } return b; }
 
@@ -49,25 +44,19 @@ export class ShopView {
   on(e: Ev) {
     switch (e.e) {
       case 'fly': { const p = this.at(e.from, e.item); this.fl.push({ item: e.item, fx: p[0], fy: p[1], fz: p[2], to: e.to, t: 0, d: e.from === 'truck' ? .55 : .24, wait: 0, spin: Math.random() * 6 }); break; }
-      case 'gain': { const n = Math.min(12, 3 + Math.ceil(Math.log10(1 + e.n) * 3)), to = 'a' + this.sim.player.id; for (let i = 0; i < n; i++) this.cashFrom.push({ item: 'money', fx: e.x + (Math.random() - .5) * .5, fy: .1 + Math.random() * .4, fz: e.z + (Math.random() - .5) * .5, to, t: 0, d: .3, wait: i * .028, spin: Math.random() * 6, cash: true }); this.floats.push({ text: '+' + fmt(e.n), x: e.x, y: 1.2, z: e.z, t: 0, c: '#8dff8a', s: .52 }); break; }
+      case 'gain': { const n = Math.min(12, 3 + Math.ceil(Math.log10(1 + e.n) * 3)), to = 'a' + this.sim.player.id; for (let i = 0; i < n; i++) this.cashFrom.push({ item: 'money', fx: e.x + (Math.random() - .5) * .5, fy: .1 + Math.random() * .4, fz: e.z + (Math.random() - .5) * .5, to, t: 0, d: .3, wait: i * .028, spin: Math.random() * 6, cash: true }); this.float('+' + fmt(e.n), e.x, 1.2, e.z, '#8dff8a', .52); break; }
       case 'sale': { const [x, z] = this.sim.cashSpot(e.st); for (let i = 0; i < 4; i++) this.cashFrom.push({ item: 'money', fx: e.x, fy: .9, fz: e.z, to: `p${x},${z}`, t: 0, d: .36, wait: i * .05, spin: i, cash: true }); if (e.vip) { this.confetti(e.x, 1.6, e.z, 26); } break; }
       case 'built': if (e.st) { const s = e.st; this.burst(s); this.confetti(s.x, 1.4, s.z, 22); this.stage.shake(.18); } break;
       case 'grow': { const old = this.room; this.group.remove(old.group); old.dispose(); this.room = new Room(this.sim.def, e.w, this.font); this.roomT = 0; this.group.add(this.room.group); this.stage.look(e.w - 3.4, 6, 2.2, 1.12); for (let z = .6; z < this.sim.D; z += 1.3) this.poof(e.w - .3, z, 3); for (let x = e.w - 5.5; x < e.w; x += 1.2) { this.poof(x, .5, 3); this.confetti(x, 2.4, 3 + Math.random() * 6, 8); } this.stage.shake(.3); break; }
       case 'emote': { const b = this.body.get(e.id); if (b) { b.emote = e.k; b.et = 0; b.squash = .12; if (e.k === 'love') { const a = this.sim.agents.find(a => a.id === e.id); if (a) for (let i = 0; i < 3; i++) this.part('heart', a.x, 1.7, a.z, { vx: (Math.random() - .5) * .9, vy: 1 + Math.random() * .6, vz: (Math.random() - .5) * .9, d: .9 + i * .15, s0: .16, s1: .24, over: true }); } } break; }
-      case 'gift': { const p = this.sim.player; this.confetti(p.x, 1.5, p.z, 40); break; }
       case 'batch': this.burst(e.st, 5); for (let i = 0; i < 8; i++) this.part('spark', e.st.x + (Math.random() - .5) * 2, 1.2 + Math.random(), e.st.z + .5, { vy: .7, d: .7, s0: .34, s1: 0, c: '#ffe27a', over: true }); break;
       case 'poof': this.poof(e.x, e.z, 8); break;
       case 'pay': { const p = this.sim.player; if (Math.random() < .55) this.cashFrom.push({ item: 'money', fx: p.x, fy: .9, fz: p.z, to: `p${e.pad.x + (Math.random() - .5) * .8},${e.pad.z + (Math.random() - .5) * .8}`, t: 0, d: .26, wait: 0, spin: Math.random() * 6, cash: true }); break; }
     }
   }
-  celebrate(n = 90) { const f = this.stage.focus; for (let i = 0; i < n; i++) this.confetti(f.x + (Math.random() - .5) * 8, 4 + Math.random() * 3, f.z + (Math.random() - .5) * 8, 1); }
-  float(text: string, x: number, y: number, z: number, c = '#ffffff', s = .5) { this.floats.push({ text, x, y, z, t: 0, c, s }); }
 
   /* ───── particles ───── */
-  private part(id: string, x: number, y: number, z: number, o: Partial<Part> = {}) { if (this.parts.length > 340) return; this.parts.push({ id, x, y, z, vx: 0, vy: 0, vz: 0, g: 0, t: 0, d: .6, s0: .3, s1: .3, c: '#ffffff', a: 1, rot: 0, vr: 0, over: false, drag: 0, ...o }); }
-  private poof(x: number, z: number, n: number) { for (let i = 0; i < n; i++) { const a = Math.random() * 7; this.part('puff', x + Math.cos(a) * .3, .2, z + Math.sin(a) * .3, { vx: Math.cos(a) * 1.5, vz: Math.sin(a) * 1.5, vy: .7 + Math.random() * .6, d: .5 + Math.random() * .25, s0: .55, s1: .95, a: .85, drag: 4 }); } }
   private burst(s: Station, n = 16) { for (let i = 0; i < n; i++) { const k = i / n * 4, e = Math.floor(k), f = k - e, x = e === 0 ? s.x0 + (s.x1 - s.x0) * f : e === 1 ? s.x1 : e === 2 ? s.x1 - (s.x1 - s.x0) * f : s.x0, z = e === 0 ? s.z0 : e === 1 ? s.z0 + (s.z1 - s.z0) * f : e === 2 ? s.z1 : s.z1 - (s.z1 - s.z0) * f; this.part('puff', x, .2, z, { vx: (x - s.x) * 1.6, vz: (z - s.z) * 1.6, vy: .5 + Math.random() * .7, d: .55 + Math.random() * .3, s0: .6, s1: 1.05, a: .9, drag: 4 }); } }
-  private confetti(x: number, y: number, z: number, n: number) { for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = 1 + Math.random() * 2.6; this.part('sq', x, y, z, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 2.5 + Math.random() * 3, g: 7.5, d: 1.3 + Math.random() * .7, s0: .17, s1: .13, c: CONF[i % CONF.length === 0 ? Math.floor(Math.random() * 6) : i % 6], rot: Math.random() * 6, vr: (Math.random() - .5) * 16, over: true, drag: 1.6 }); } }
 
   /* ───── product positions ───── */
   private pile(s: Station, p: Pile, item: string, i: number): [number, number, number] { const nx = p.nx ?? 1, nz = p.nz ?? 1, c = i % (nx * nz), lv = Math.floor(i / (nx * nz)), [x, z] = local(s, p.x + (c % nx) * (p.dx ?? .5), p.z + Math.floor(c / nx) * (p.dz ?? .5)); return [x, p.y + lv * itemH(item) * (p.s ?? 1), z]; }
@@ -90,7 +79,7 @@ export class ShopView {
 
   /* ───── frame ───── */
   update(dt: number) {
-    const sim = this.sim, T = this.t += dt, f = this.stage.focus; this.items.begin(); this.crowd.begin(); this.flat.begin(); this.air.begin(); this.over.begin(); this.asked.clear(); const flying = new Map<string, number>(); for (const q of this.fl) flying.set(q.to, (flying.get(q.to) ?? 0) + 1);
+    const sim = this.sim, T = this.t += dt, f = this.stage.focus; this.begin(); this.asked.clear(); const flying = new Map<string, number>(); for (const q of this.fl) flying.set(q.to, (flying.get(q.to) ?? 0) + 1);
     this.roomT += dt; if (this.roomT < 1) { const k = this.roomT, e = 1 - Math.pow(1 - k, 3) * Math.cos(k * 9); this.room.inside.scale.y = Math.max(.01, e); } else this.room.inside.scale.y = 1;
     for (const [x, y, z, id] of this.room.lamps) { const s = sim.stations.find(s => s.def.kind === 'table' && Math.abs(s.x - x) < 1 && Math.abs(s.z - z) < 1); if (!s && sim.def.unlocks.some(u => u.add?.kind === 'table' && Math.abs(u.add.x - x) < 1 && Math.abs(u.add.z - z) < 1)) continue; this.items.add(id, x, y, z); this.flat.add('glow', x, .035, z, 5.2, 5.2, '#fff2cc', .2); this.air.add('glow', x, y + .05, z, 1.1, 1.1, '#ffdf9a', .5); } this.room.bulbs.forEach((b, i) => { const on = .55 + .45 * Math.sin(T * 4 + i * 1.6); this.air.add('dot', b[0], b[1], b[2], .11, .11, '#fff2b0', 1); this.air.add('glow', b[0], b[1], b[2] + .05, .5, .5, '#ffcf5a', on * .8); });
     let trims = 0; const M = new THREE.Matrix4(), TC = new THREE.Color();
@@ -105,9 +94,8 @@ export class ShopView {
     for (const a of sim.agents) this.agent(a, dt, T, flying); if (this.body.size > 90) { const live = new Set(sim.agents.map(a => a.id)); for (const k of this.body.keys()) if (!live.has(k)) this.body.delete(k); }
     if (sim.truck.phase) { const v = sim.truck.phase === 2 ? 0 : 1; this.items.add('truck', sim.truck.x, v * Math.abs(Math.sin(T * 14)) * .02, sim.D + 3.05, PI / 2); this.flat.add('ao', sim.truck.x, .03, sim.D + 3.05, 6.2, 3.1, '#ffffff', .7); }
     for (const c of this.traffic) { c.x -= c.v * dt; if (c.x < -32) { c.x = 46 + Math.random() * 16; c.id = Math.floor(Math.random() * 5); c.v = 4.6 + Math.random() * 2; } this.items.add(CARS[c.id], c.x, .2, sim.D + 4.3, -PI / 2, 2.7); this.flat.add('ao', c.x, .03, sim.D + 4.3, 4.1, 2.3, '#ffffff', .7); }
-    if (sim.gift) { const g = sim.gift, k = Math.min(1, (sim.t - g.born) * 2), y = Math.abs(Math.sin(T * 3.4)) * .18; this.items.add('giftbox', g.x, y, g.z, T * .8, k); this.flat.add('ring', g.x, .04, g.z, 1.5 + Math.sin(T * 4) * .12, undefined, '#ff9dbd', .8); this.air.add('glow', g.x, .5 + y, g.z, 2, 2, '#ffd0e0', .5); if (Math.random() < dt * 5) this.part('spark', g.x + Math.random() - .5, .6, g.z + Math.random() - .5, { vy: .8, d: .7, s0: .26, s1: 0, c: '#fff3a8', over: true }); }
-    this.pads.update(sim.pads, sim.lastPad, sim.g.s.money, T, dt); this.fly(dt); this.step(dt); this.point(T);
-    this.items.end(); this.crowd.end(); this.flat.end(); this.air.end(); this.over.end();
+    this.pads.update(sim.pads, sim.lastPad, sim.g.s.money, T, dt); this.fly(dt); if ((this.madeT -= dt) <= 0) { this.madeT = .5; this.made = sim.made(); } this.step(dt); this.point(T);
+    this.end();
   }
   private goods(s: Station, flying: Map<string, number>) {
     const draw = (item: string, n: number, yawed = true) => { n -= flying.get(`s${s.id}:${item}`) ?? 0; for (let i = 0; i < Math.min(n, 40); i++) { const p = this.slot(s, item, i); if (!p) break; this.items.add(item, p[0], p[1], p[2], s.rot * PI / 2 + (yawed ? ((i * 37) % 11 - 5) * .025 : 0), p[3]); } };
@@ -145,19 +133,8 @@ export class ShopView {
     const b = this.of(a), v = Math.min(1, a.v), y = Math.abs(Math.sin(T * 13)) * .015 * v; if (a.kind === 'car') { this.items.add(CARS[a.look % 4], a.x, .2 + y, a.z, PI / 2, 2.7); this.flat.add('ao', a.x, .03, a.z, 4.1, 2.3, '#ffffff', .7); } else { this.items.add('moto', a.x, y, a.z, PI / 2, .95); b.look.hat = 'cap'; b.look.hatColor = '#ffcb3d'; b.look.skirt = undefined; this.crowd.draw(b.look, { x: a.x - .08, y: .28 + y, z: a.z, yaw: PI / 2, scale: 1, squash: 0, anim: 'sit', phase: 0, t: T, carry: 1, run: 0, blink: 0, mood: 1, lean: .1 }); this.flat.add('blob', a.x, .03, a.z, 2.2, 1.1, '#ffffff', .8); }
     b.et += 1 / 60; if (a.q?.queue[0] === a && a.v === 0) { const L = a.list.filter(i => a.want[i] > 0).map(i => [i, a.want[i]] as [string, number]); if (L.length) this.order(L, a.x, 1.55, a.z, 1, a.wait, T); } if (b.et < 1.5) this.over.add(b.emote, a.x, 2 + b.et * .3, a.z, .6, undefined, '#ffffff', Math.min(1, (1.5 - b.et) * 4));
   }
-  /** Numbers in the world. */
-  text(s: string, x: number, y: number, z: number, c: string, size: number, a = 1, dx = 0, dy = 0) { const cells: string[] = []; for (let i = 0; i < s.length; i++) { const r = s.slice(i); if (r.startsWith(' ')) { const suf = r.trim(); cells.push(suf === 'mil' ? 'nm' : suf === 'mi' ? 'nM' : suf === 'bi' ? 'nB' : 'nT'); break; } const h = s[i]; if (h === '.') continue; cells.push(h === ',' ? 'n.' : h === 'M' ? 'nMAX' : 'n' + h); if (h === 'M') break; } const adv = size * .58, w = (cells.length - 1) * adv; cells.forEach((id, i) => this.over.add(id, x, y, z, id === 'nMAX' ? size * 2 : size, size, c, a, 0, (dx + i * adv - w / 2) / (id === 'nMAX' ? size * 2 : size), dy / size)); }
   private fly(dt: number) {
     const go = (L: Flight[]) => L.filter(q => { if (q.wait > 0) { q.wait -= dt; if (q.cash) this.items.add(q.item, q.fx, q.fy, q.fz, q.spin); return true; } q.t += dt / q.d; if (q.t >= 1) return false; const e = this.at(q.to, q.item), k = q.t, s = k * (2 - k), arc = Math.sin(k * PI) * (.5 + Math.hypot(e[0] - q.fx, e[2] - q.fz) * .22); this.items.add(q.item, q.fx + (e[0] - q.fx) * s, q.fy + (e[1] - q.fy) * s + arc, q.fz + (e[2] - q.fz) * s, q.spin * (1 - k), q.cash ? 1 - k * .3 : .9, q.cash ? k * 6 : 0); return true; }); this.fl = go(this.fl); this.cashFrom = go(this.cashFrom);
-  }
-  private step(dt: number) {
-    if ((this.madeT -= dt) <= 0) { this.madeT = .5; this.made = this.sim.made(); }
-    this.parts = this.parts.filter(p => { p.t += dt; if (p.t >= p.d) return false; const k = p.t / p.d, dr = Math.exp(-p.drag * dt); p.vx *= dr; p.vz *= dr; if (p.g) p.vy = Math.max(-2.6, p.vy - p.g * dt); p.x += p.vx * dt; p.y = Math.max(.06, p.y + p.vy * dt); p.z += p.vz * dt; p.rot += p.vr * dt; const s = p.s0 + (p.s1 - p.s0) * k; (p.over ? this.over : this.air).add(p.id, p.x, p.y, p.z, s, p.id === 'sq' ? s * (.35 + .65 * Math.abs(Math.sin(p.rot * 1.7))) : s, p.c, p.a * (k > .65 ? (1 - k) / .35 : 1), p.rot); return true; });
-    this.floats = this.floats.filter(f => { f.t += dt; if (f.t > 1.25) return false; const k = Math.min(1, f.t * 8), e = f.t < .22 ? 1 + Math.sin(f.t / .22 * PI) * .28 : 1; this.text(f.text, f.x, f.y + f.t * .9, f.z, f.c, f.s * k * e, f.t > .9 ? (1.25 - f.t) / .35 : 1); return true; });
-  }
-  private point(T: number) {
-    const g = this.guide, a = this.arrow; a.visible = !!g; if (!g) return; const y = g.y + .25 + Math.abs(Math.sin(T * 4)) * .3; a.position.set(g.x, y, g.z); a.rotation.y = T * 2.2; a.scale.setScalar(.95); const p = this.sim.player, dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz); this.flat.add('ring', g.x, .042, g.z, 1.3 + Math.sin(T * 5) * .18, undefined, '#ffc63a', .75);
-    if (d > 2.4) { const ang = Math.atan2(-dz, dx) - PI / 2; for (let i = 0; i < 3; i++) { const r = .95 + i * .32 + (T * 1.1 % 1) * .32; this.flat.add('chev', p.x + dx / d * r, .05, p.z + dz / d * r, .42, undefined, '#ffc63a', .95 - Math.abs(i + (T * 1.1 % 1) - 1.4) * .42, ang); } }
   }
 }
 function itemW(id: string) { let w = seatItem.get(id); if (w === undefined) { const b = model(id).boundingBox!; seatItem.set(id, w = Math.max(.2, b.max.x - b.min.x)); } return w; }

@@ -81,6 +81,7 @@ const KEEP = new Set(['h_long', 'h_bob', 'h_braids', 'h_pony']);
 export class Crowd {
   group = new THREE.Group(); private mesh = new Map<string, THREE.InstancedMesh>(); private n = new Map<string, number>();
   constructor(private max = 72) {}
+  dispose() { for (const m of this.mesh.values()) m.dispose(); }
   begin() { for (const k of this.n.keys()) this.n.set(k, 0); }
   end() { for (const [k, m] of this.mesh) { const c = this.n.get(k)!; m.count = c; m.visible = c > 0; if (c) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; } } }
   private put(id: string, base: THREE.Matrix4, l: THREE.Matrix4 | null, c: THREE.Color) {

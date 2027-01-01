@@ -47,6 +47,7 @@ export class Sprites {
     this.d = new Float32Array(max * N); this.ib = new THREE.InstancedInterleavedBuffer(this.d, N); this.ib.setUsage(THREE.DynamicDrawUsage); const a = (n: string, s: number, off: number) => this.geo.setAttribute(n, new THREE.InterleavedBufferAttribute(this.ib, s, off)); a('iPos', 3, 0); a('iBox', 4, 3); a('iUv', 4, 7); a('iCol', 4, 11); a('iRot', 1, 15);
     this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ uniforms: { map: { value: atlasTex } }, vertexShader: VS(!!o.flat), fragmentShader: FS, transparent: true, depthWrite: false, depthTest: !o.over, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: !!o.flat, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); this.mesh.frustumCulled = false; this.mesh.renderOrder = o.order;
   }
+  dispose() { this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
   begin() { this.n = 0; }
   /** ox/oy shift the quad on screen, in quad sizes. */
   add(id: string, x: number, y: number, z: number, w: number, h = w, color: string | THREE.Color = '#ffffff', a = 1, rot = 0, ox = 0, oy = 0) {
