@@ -81,7 +81,7 @@ export class Workshop implements Tool {
       case 'surf': this.revert(); this.surf = +v; this.sfx('click'); this.shelf(); return;
       case 'try': this.attempt(v ?? ''); return;
       case 'apply': { const l = this.look!; this.revert(); const price = B.cost(l.s, l.id); if (price > this.h.game.s.money) { this.sfx('no'); this.say('Falta dinheiro para este acabamento', 2.4); this.shelf(); return; } if (B.finish(l.s, l.id)) { this.view.repaint(l.s.key); this.sfx('built'); this.h.buzz(18); this.changed(l.s.name + ' com visual novo'); } return; }
-      case 'sell1': { const n = this.h.game.sellItem(v, +w || 0); if (n) { this.sfx('cash', 4); this.say(`Vendido por ${fmt(n)}`, 2); this.shelf(); } return; }
+      case 'sell1': { const n = this.h.game.sellItem(v, +w || 0); if (n) { this.sfx('cash', 4); this.say(`Vendido por ${fmt(n)}`, 2); this.shelf(); } else this.say('Já estava no flat: não tem valor de venda', 2.4); return; }
     }
     if (!g) return; const p = g.p;
     switch (k) {

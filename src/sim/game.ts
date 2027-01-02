@@ -9,16 +9,19 @@ import { Placed, ShopLay, newLay } from './place';
 import { ACHIEVEMENTS, EQUIP_MAX, OWNER, PERKS, Stat, TEAM, UpgradeDef, equipCost, levelNeed } from '../data/progress';
 import { FREE, LEGACY, LookSave, WEAR, newLook, readLook, tryOn, wearById } from '../data/wardrobe';
 
+const newBizTotals = () => ({ gross: 0, cogs: 0, wages: 0, tips: 0, rent: 0, away: 0 });
+type BizTotals = ReturnType<typeof newBizTotals>;
+
 export interface BizSave {
   open: boolean; done: string[]; paid: Record<string, number>; eq: Record<string, number>; team: Record<string, number>;
-  stock: Record<string, Record<string, number>>; cash: Record<string, number>; rate: number; served: number; earned: number; branches: number; till: number; complete?: boolean; /** what the player changed in the shop */ lay?: ShopLay; /** profit per minute at the end of each game day, oldest first */ hist?: number[]; /** what needs attention, measured when the player was last there */ warn?: string[];
+  stock: Record<string, Record<string, number>>; cash: Record<string, number>; rate: number; served: number; earned: number; branches: number; till: number; complete?: boolean; /** what the player changed in the shop */ lay?: ShopLay; /** profit per minute at the end of each game day, oldest first */ hist?: number[]; /** what needs attention, measured when the player was last there */ warn?: string[]; totals?: BizTotals;
 }
 const LOG = 60;
 export interface Mission { kind: 'serve' | 'sell' | 'earn' | 'build' | 'upgrade' | 'clean' | 'setup'; item?: string; need: number; got: number; stars: number; }
 /** A home of the player. */
 export interface HomeSave { items: Placed[]; /** floors and walls by room: `sala` and `sala.w` */ style: Record<string, string>; n: number; paid: number; /** rented to somebody else */ let?: 1; }
 export interface Save {
-  v: 1; /** name of the player */ name: string; money: number; stars: number; level: number; xp: number; owner: Record<string, number>; perks: Record<string, number>; look: LookSave; owned: string[]; /** the player is inside `cur`, walking outside or at home (`in`) */ where: 'shop' | 'city' | 'home'; in: string; /** main home */ home: string; homes: Record<string, HomeSave>; /** furniture in storage: `item:colour` */ inv: Record<string, number>; /** savings */ fund: number; /** last movements of the account, newest last */ log: Tx[]; /** totals by category since the start */ flow: Partial<Record<Cash, number>>; /** net worth every few minutes, oldest first */ hist: number[]; /** seconds left of the energy of a good night's sleep and how much it gives */ rest: number; zest: number; /** explanations already seen */ tips: string[];
+  v: 1; /** name of the player */ name: string; money: number; stars: number; level: number; xp: number; owner: Record<string, number>; perks: Record<string, number>; look: LookSave; owned: string[]; /** the player is inside `cur`, walking outside or at home (`in`) */ where: 'shop' | 'city' | 'home'; in: string; /** main home */ home: string; homes: Record<string, HomeSave>; /** furniture in storage: `item:colour` */ inv: Record<string, number>; /** furniture that was in the first flat: it has no resale value, by model */ heir: Record<string, number>; /** savings */ fund: number; /** last movements of the account, newest last */ log: Tx[]; /** totals by category since the start */ flow: Partial<Record<Cash, number>>; /** net worth every few minutes, oldest first */ hist: number[]; /** seconds left of the energy of a good night's sleep and how much it gives */ rest: number; zest: number; /** explanations already seen */ tips: string[];
   biz: Record<string, BizSave>; cur: string; stats: Partial<Record<Stat, number>>; ach: Record<string, number>; missions: Mission[]; tut: number; seen: number; played: number;
   set: { music: number; sfx: number; haptic: boolean; quality: 'auto' | 'high' | 'low' }; ledger: { gross: number; cogs: number; wages: number; tips: number; invest: number; rent: number };
 }
@@ -26,8 +29,9 @@ export const newHome = (id: string): HomeSave => { const h = homeById(id); retur
 const blank = (): BizSave => ({ open: false, done: [], paid: {}, eq: {}, team: {}, stock: {}, cash: {}, rate: 0, served: 0, earned: 0, branches: 0, till: 0, complete: false });
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
 export const NAME_MAX = 16, cleanName = (n: unknown) => typeof n === 'string' ? [...n.replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim() : '';
+const heirs = () => { const o: Record<string, number> = {}; for (const [i] of HOMES[0].start) o[i] = (o[i] ?? 0) + 1; return o; };
 export const newSave = (now = 0, name = ''): Save => ({
-  v: 1, name, money: 0, stars: 0, level: 1, xp: 0, owner: {}, perks: {}, look: newLook(), owned: [...FREE], where: 'shop', biz: Object.fromEntries(BUSINESSES.map((b, i) => [b.id, { ...blank(), open: i === 0 }])), cur: BUSINESSES[0].id, in: HOMES[0].id, home: HOMES[0].id, homes: { [HOMES[0].id]: newHome(HOMES[0].id) }, inv: {}, fund: 0, log: [], flow: {}, hist: [], rest: 0, zest: 0, tips: [],
+  v: 1, name, money: 0, stars: 0, level: 1, xp: 0, owner: {}, perks: {}, look: newLook(), owned: [...FREE], where: 'home', biz: Object.fromEntries(BUSINESSES.map((b, i) => [b.id, { ...blank(), open: i === 0 }])), cur: BUSINESSES[0].id, in: HOMES[0].id, home: HOMES[0].id, homes: { [HOMES[0].id]: newHome(HOMES[0].id) }, inv: {}, heir: heirs(), fund: 0, log: [], flow: {}, hist: [], rest: 0, zest: 0, tips: [],
   stats: { opened: 1 }, ach: {}, missions: [], tut: 0, seen: now, played: 0, set: { music: .6, sfx: .8, haptic: true, quality: 'auto' }, ledger: { gross: 0, cogs: 0, wages: 0, tips: 0, invest: 0, rent: 0 },
 });
 const nums = (o: unknown): Record<string, number> => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^[\w:-]{1,40}$/.test(k) && Number.isFinite(v) && (v as number) >= 0)) as Record<string, number>;
@@ -46,13 +50,13 @@ export function readSave(raw: string | null, now = 0): Save {
   try {
     const s = JSON.parse(raw) as Save & { skins?: unknown; skin?: string; daily?: unknown }; if (!s || s.v !== 1 || typeof s.biz !== 'object') return d;
     const old = s.where === undefined, out: Save = { ...d, ...s, set: { ...d.set, ...s.set }, ledger: { ...d.ledger, ...s.ledger }, biz: { ...d.biz } };
-    for (const b of BUSINESSES) { const v = { ...blank(), ...(s.biz[b.id] ?? d.biz[b.id]) }; v.open = !!v.open; v.complete = !!v.complete; for (const k of ['paid', 'eq', 'team', 'cash'] as const) v[k] = nums(v[k]); v.stock = Object.fromEntries(Object.entries(v.stock && typeof v.stock === 'object' ? v.stock : {}).map(([k, o]) => [k, nums(o)])); v.done = [...new Set(Array.isArray(v.done) ? v.done : [])].filter(id => b.unlocks.some(u => u.id === id)); for (const k of ['rate', 'served', 'earned', 'branches', 'till'] as const) if (!Number.isFinite(v[k]) || v[k] < 0) v[k] = 0; /* version 1.0 sold manager and desk together */ if (old && v.done.includes('mgr') && !v.done.includes('desk') && b.unlocks.some(u => u.id === 'desk')) v.done.push('desk'); v.lay = readLay(v.lay, b, v.done); if (!v.lay) delete v.lay; if (v.hist) v.hist = list(v.hist).filter(fin).slice(-48); delete v.warn; out.biz[b.id] = v; }
+    for (const b of BUSINESSES) { const v = { ...blank(), ...(s.biz[b.id] ?? d.biz[b.id]) }; v.open = !!v.open; v.complete = !!v.complete; for (const k of ['paid', 'eq', 'team', 'cash'] as const) v[k] = nums(v[k]); v.stock = Object.fromEntries(Object.entries(v.stock && typeof v.stock === 'object' ? v.stock : {}).map(([k, o]) => [k, nums(o)])); v.done = [...new Set(Array.isArray(v.done) ? v.done : [])].filter(id => b.unlocks.some(u => u.id === id)); for (const k of ['rate', 'served', 'earned', 'branches', 'till'] as const) if (!Number.isFinite(v[k]) || v[k] < 0) v[k] = 0; /* version 1.0 sold manager and desk together */ if (old && v.done.includes('mgr') && !v.done.includes('desk') && b.unlocks.some(u => u.id === 'desk')) v.done.push('desk'); v.lay = readLay(v.lay, b, v.done); if (!v.lay) delete v.lay; if (v.hist) v.hist = list(v.hist).filter(fin).slice(-48); if (Array.isArray(v.warn)) v.warn = list(v.warn).filter((w): w is string => typeof w === 'string' && w.length <= 200).slice(0, 3); else delete v.warn; if (v.totals && typeof v.totals === 'object') { const stored = nums(v.totals); v.totals = newBizTotals(); for (const k of Object.keys(v.totals) as (keyof BizTotals)[]) v.totals[k] = stored[k] ?? 0; } else delete v.totals; out.biz[b.id] = v; }
     out.homes = {}; for (const h of HOMES) { const v = s.homes?.[h.id]; if (v && typeof v === 'object') { const items = readItems(v.items); out.homes[h.id] = { items, style: words(v.style), n: Math.max(0, ...items.map(p => p.u), fin(v.n) ? v.n : 0), paid: fin(v.paid) && v.paid >= 0 ? v.paid : h.price, ...(v.let ? { let: 1 as const } : {}) }; } } /* everybody has the first flat: saves from before the homes get it too */ if (!out.homes[HOMES[0].id]) out.homes[HOMES[0].id] = newHome(HOMES[0].id);
-    if (!out.homes[out.home]) out.home = HOMES[0].id; if (!out.homes[out.in]) out.in = out.home; delete out.homes[out.home].let; out.inv = Object.fromEntries(Object.entries(nums(s.inv)).filter(([k, v]) => ITEM.has(k.split(':')[0]) && v >= 1).map(([k, v]) => [k, Math.floor(v)])); out.tips = [...new Set(list(s.tips).filter(key))];
+    if (!out.homes[out.home]) out.home = HOMES[0].id; if (!out.homes[out.in]) out.in = out.home; delete out.homes[out.home].let; out.inv = Object.fromEntries(Object.entries(nums(s.inv)).filter(([k, v]) => ITEM.has(k.split(':')[0]) && v >= 1).map(([k, v]) => [k, Math.floor(v)])); out.tips = [...new Set(list(s.tips).filter(key))]; if (s.homes) out.heir = Object.fromEntries(Object.entries(nums(s.heir ?? d.heir)).filter(([k]) => ITEM.has(k)));
     out.log = (list(s.log) as Tx[]).filter(t => t && fin(t.t) && fin(t.n) && t.c in CASH).slice(-LOG).map(t => ({ t: t.t, c: t.c, n: t.n, ...(key(t.r) ? { r: t.r } : {}), ...(fin(t.k) ? { k: t.k } : {}) })); out.flow = Object.fromEntries(Object.entries(s.flow && typeof s.flow === 'object' ? s.flow : {}).filter(([k, v]) => k in CASH && fin(v))); out.hist = list(s.hist).filter(fin).slice(-48); for (const k of ['fund', 'rest', 'zest'] as const) if (!fin(out[k]) || out[k] < 0) out[k] = 0; out.zest = Math.min(.3, out.zest);
     for (const k of ['money', 'stars', 'xp', 'played', 'seen'] as const) if (!Number.isFinite(out[k]) || out[k] < 0) out[k] = d[k];
     out.name = cleanName(s.name); if (!Number.isFinite(out.level) || out.level < 1) out.level = 1;
-    out.biz[BUSINESSES[0].id].open = true; if (!out.biz[out.cur]?.open) out.cur = BUSINESSES[0].id; out.where = out.where === 'city' || out.where === 'home' ? out.where : 'shop';
+    out.biz[BUSINESSES[0].id].open = true; if (!out.biz[out.cur]?.open) out.cur = BUSINESSES[0].id; out.where = old ? 'shop' : out.where === 'city' || out.where === 'home' ? out.where : 'shop';
     out.missions = (Array.isArray(out.missions) ? out.missions : []).filter(m => m && KINDS.includes(m.kind) && (m.kind === 'sell' ? !!ITEMS[m.item!] : !m.item) && [m.need, m.got, m.stars].every(n => Number.isFinite(n) && n >= 0) && m.need > 0).slice(0, 3).map(({ kind, item, need, got, stars }) => ({ kind, item, need, got, stars }));
     for (const k of ['owner', 'perks', 'stats', 'ach'] as const) out[k] = nums(out[k]) as never; const l = nums(out.ledger); for (const k of ['gross', 'cogs', 'wages', 'tips', 'invest', 'rent'] as const) out.ledger[k] = l[k] ?? 0;
     const own = new Set([...FREE, ...(Array.isArray(s.owned) ? s.owned : [])]); let look: unknown = s.look;
@@ -101,6 +105,15 @@ export class Game {
   earn(n: number, c: Cash, r?: string) { this.add(n); this.note(c, n, r); }
   /** Line of the statement. Movements of the same kind within a few minutes become one. */
   note(c: Cash, n: number, r?: string) { const s = this.s, L = s.log; s.flow[c] = (s.flow[c] ?? 0) + n; for (let i = L.length - 1; i >= 0; i--) { const t = L[i]; if (s.played - t.t > 240) break; if (t.c === c && t.r === r) { t.n += n; t.k = (t.k ?? 1) + 1; return; } } L.push({ t: Math.round(s.played), c, n, ...(r ? { r } : {}) }); if (L.length > LOG) L.shift(); }
+  /** A shop's recorded figures. Existing global totals include transactions from older saves. */
+  businessTotals(id: string) { return this.b(id).totals ?? newBizTotals(); }
+  book(id: string, kind: keyof BizTotals, amount: number) {
+    if (amount <= 0) return;
+    const totals = this.b(id).totals ??= newBizTotals();
+    totals[kind] += amount;
+    if (kind !== 'away') this.s.ledger[kind] += amount;
+    this.dirty = true;
+  }
   /** Revenue collected from a pile. */
   collect(n: number, id = this.s.cur) { this.add(n); this.note('vendas', n, id); this.s.stats.earned = (this.s.stats.earned ?? 0) + n; this.b(id).earned += n; this.checkAch('earned'); if (id === this.s.cur) this.progress('earn', n); }
 
@@ -134,7 +147,7 @@ export class Game {
   /** What is still missing to pay for a construction. */
   owes(u: UnlockDef, biz = this.s.cur) { return Math.max(0, this.cost(u, bizById(biz)) - (this.s.biz[biz].paid[u.id] ?? 0)); }
   /** Orders a construction by phone. The shop counts on it at once, a running shop shows it. */
-  order(u: UnlockDef, biz: string) { const b = this.s.biz[biz]; if (!b.open || b.done.includes(u.id) || !this.available(biz).includes(u) || this.s.money + 1e-6 < this.owes(u, biz)) return false; const ok = this.invest(u, this.owes(u, biz), biz) || b.done.includes(u.id); if (ok && biz !== this.s.cur) b.rate *= 1.05; return ok; }
+  order(u: UnlockDef, biz: string) { const b = this.s.biz[biz]; if (!b.open || b.done.includes(u.id) || !this.available(biz).includes(u) || this.s.money + 1e-6 < this.owes(u, biz)) return false; const ok = this.invest(u, this.owes(u, biz), biz) || b.done.includes(u.id); if (ok && (biz !== this.s.cur || this.s.where !== 'shop')) b.rate *= 1.05; return ok; }
   private finished(u: UnlockDef, d: BusinessDef) {
     const b = this.b(d.id); if (u.hire) this.stat('hired'); if (u.hire?.role === 'manager') { this.stat('managers'); this.bank(d.id); } this.xp(6);
     if (d.unlocks.every(x => b.done.includes(x.id)) && !b.complete) { b.complete = true; this.s.stars += 10; this.stat('complete'); this.notices.push({ t: 'complete', biz: d }); }
@@ -191,12 +204,12 @@ export class Game {
   /** Savings grow 0,2% a minute, up to a share of what the businesses make: capital helps, work still decides. */
   get yield() { return Math.min(this.s.fund * .002, 3 + this.totalRate * .1); }
   get totalRate() { return BUSINESSES.reduce((a, d) => a + (this.s.biz[d.id].open ? this.s.biz[d.id].rate * (1 + this.s.biz[d.id].branches * .2) : 0), 0); }
-  save(n: number) { n = Math.min(Math.floor(n), Math.floor(this.s.money)); if (n <= 0) return 0; this.s.money -= n; this.s.fund += n; this.note('guarda', -n); this.dirty = true; return n; }
-  redeem(n: number) { n = Math.min(Math.floor(n), Math.floor(this.s.fund)); if (n <= 0) return 0; this.s.fund -= n; this.earn(n, 'resgate'); return n; }
+  save(n: number) { n = Math.min(Math.floor(n), Math.floor(this.s.money)); if (!(n > 0)) return 0; this.s.money -= n; this.s.fund += n; this.note('guarda', -n); this.dirty = true; return n; }
+  redeem(n: number) { n = Math.min(Math.floor(n), Math.floor(this.s.fund)); if (!(n > 0)) return 0; this.s.fund -= n; this.earn(n, 'resgate'); return n; }
   /** Everything the player has, in parts. Businesses count what was put into them. */
   worth() {
     const s = this.s; let biz = 0, homes = 0, stuff = 0; for (const d of BUSINESSES) { const b = s.biz[d.id]; if (!b.open) continue; biz += d.open + d.unlocks.reduce((a, u) => a + (b.done.includes(u.id) ? this.cost(u, d) : b.paid[u.id] ?? 0), 0) * .7 + b.branches * d.unlocks[d.unlocks.length - 1].cost * d.scale * 2; for (const p of b.lay?.items ?? []) stuff += ITEM.get(p.i)!.price; }
-    for (const h of HOMES) { const v = s.homes[h.id]; if (!v) continue; homes += h.price * HOME_BACK; for (const p of v.items) stuff += ITEM.get(p.i)!.price; } for (const k in s.inv) stuff += ITEM.get(k.split(':')[0])!.price * s.inv[k]; stuff *= .5; const cash = s.money + this.tills; return { cash, fund: s.fund, biz, homes, stuff, total: cash + s.fund + biz + homes + stuff };
+    for (const h of HOMES) { const v = s.homes[h.id]; if (!v) continue; homes += h.price * HOME_BACK; for (const p of v.items) stuff += ITEM.get(p.i)!.price; } for (const k in s.inv) stuff += ITEM.get(k.split(':')[0])!.price * s.inv[k]; for (const k in s.heir) stuff -= ITEM.get(k)!.price * Math.min(s.heir[k], this.count(k)); stuff = Math.max(0, stuff * .5); const cash = s.money + this.tills; return { cash, fund: s.fund, biz, homes, stuff, total: cash + s.fund + biz + homes + stuff };
   }
   /** Comfort of a home, 0…1: what is in it compared with its size. */
   comfort(id: string) { const h = homeById(id), v = this.s.homes[id]; if (!v) return 0; let n = 0; const seen = new Map<string, number>(); for (const p of v.items) { const t = ITEM.get(p.i)!, k = seen.get(p.i) ?? 0; seen.set(p.i, k + 1); n += t.nice / (1 + k * .5); } const need = 40 + h.W * h.D * .55; return Math.min(1, n / need); }
@@ -218,10 +231,24 @@ export class Game {
   stored(i: string, c = 0) { return this.s.inv[i + ':' + c] ?? 0; }
   /** Buys furniture straight to storage. */
   shopFor(i: string, c = 0, at: 'movel' | 'loja' = 'movel') { const t = ITEM.get(i)!; if (!this.pay(t.price, at, i)) return false; this.store(i, c); this.stat('furniture'); this.xp(1); return true; }
-  resale(i: string) { return Math.floor(ITEM.get(i)!.price * .5); }
-  sellItem(i: string, c = 0) { if (!this.stored(i, c)) return 0; this.store(i, c, -1); const n = this.resale(i); this.earn(n, 'vmovel', i); return n; }
+  /** How many of a model the player has, in every home and shop and in storage. */
+  count(i: string) { const s = this.s, n = (l?: Placed[]) => l?.reduce((a, p) => a + (p.i === i ? 1 : 0), 0) ?? 0; let t = 0; for (const k in s.homes) t += n(s.homes[k].items); for (const k in s.biz) t += n(s.biz[k].lay?.items); for (const k in s.inv) if (k.split(':')[0] === i) t += s.inv[k]; return t; }
+  /** What selling one gives. The furniture that was already in the first flat was not bought, so it gives nothing. */
+  resale(i: string) { return this.count(i) <= (this.s.heir[i] ?? 0) ? 0 : Math.floor(ITEM.get(i)!.price * .5); }
+  sellItem(i: string, c = 0) { const n = this.stored(i, c) ? this.resale(i) : 0; if (!n) return 0; this.store(i, c, -1); this.earn(n, 'vmovel', i); return n; }
   seen(tip: string) { if (this.s.tips.includes(tip)) return true; this.s.tips.push(tip); return false; }
-  private hold(id: string, n: number, cap: number) { const b = this.s.biz[id]; if (this.hasManager(id)) { this.collect(n, id); return n; } b.till = Math.max(b.till, Math.min(cap, b.till + n)); return 0; }
+  private hold(id: string, n: number, cap: number) {
+    const b = this.b(id);
+    if (this.hasManager(id)) {
+      this.book(id, 'away', n);
+      this.collect(n, id);
+      return n;
+    }
+    const held = Math.max(0, Math.min(n, cap - b.till));
+    this.book(id, 'away', held);
+    b.till += held;
+    return 0;
+  }
   get perMinute() { return BUSINESSES.reduce((a, d) => a + (this.hasManager(d.id) ? this.passive(d.id) : 0), 0); }
   get tills() { return BUSINESSES.reduce((a, d) => a + this.s.biz[d.id].till, 0); }
   /** The player passes by a shop and empties its till. */

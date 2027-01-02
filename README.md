@@ -2,21 +2,24 @@
 
 **Do balcão ao império.** Jogo de gerenciamento em 3D, feito para o celular e jogado com um dedo: você atende, repõe, constrói, contrata e vai de um carrinho de lanche na praça a dono da cidade.
 
-**Jogar:** https://mqzgames.github.io/BoraAbrir/
+**Jogar a versão 3.0.0:** https://mqzgames.github.io/BoraAbrir/
 
 ![Bora Abrir!](public/og.jpg)
 
 ## O que tem no jogo
 
-- **Cidade aberta:** praça, comércio, casas, praia, carros e moradores. Você anda por ela, entra nas suas lojas a pé e vê cada terreno virar loja quando compra. Minimapa e mapa com rota para qualquer lugar.
+- **Cidade aberta:** explore a praça, a quadra, o parque e a praia a pé. Sente no banco, use o balanço ou entre no mar. O mapa leva direto aos seus imóveis, aos negócios e às áreas de lazer.
+- **11 residências:** você começa num flat mobiliado. Visite imóveis pela Imobiliária, consulte a planta, compre, alugue, venda e escolha onde morar. Dormir e relaxar dão um bônus temporário nas vendas.
+- **Construção livre:** mova equipamentos, altere o acabamento e escolha entre quase 200 móveis e objetos. Gire, visualize, use a grade se quiser e desfaça alterações. Peças guardadas podem ser usadas em outros imóveis compatíveis.
+- **Celular e computador:** abra o Banco, a Gestão, a Loja, a Imobiliária, os Negócios e o Mapa. Coloque um computador em casa ou na loja para ver relatórios e comparar seus negócios em uma tela maior.
 - **Oito negócios, cada um com a própria mecânica, comprados na ordem que você quiser:** carrinho de lanche (o primeiro, já é seu), hamburgueria (fila e balcão, drive-thru), barraca de praia (cadeiras e guarda-sol para montar, porções na areia e aluguel do lugar), padaria (farinha → massa → forno, com aroma que atrai clientes), mercado (estoque que chega de caminhão, autoatendimento), cafeteria (serviço de mesa e louça), pizzaria (linha de quatro etapas e entrega de moto) e restaurante (pratos que voltam para a pia e clientes VIP).
-- **Controle direto:** arraste em qualquer lugar da tela (ou use WASD/setas). Não há botão de ação: chegar perto pega, entrega, atende, limpa e recolhe o dinheiro. Roda do mouse ou pinça aproximam a câmera.
+- **Controle direto:** arraste em qualquer lugar da tela (ou use WASD/setas). Chegar perto pega, entrega, atende, limpa e recolhe o dinheiro. Botões contextuais aparecem para usar objetos e acessar os lugares. Roda do mouse ou pinça aproximam a câmera.
 - **Equipe com IA:** caixas, cozinheiros, repositores, garçons e auxiliares de limpeza acham o caminho, dividem tarefas sem repetir, percebem o que está faltando e desviam uns dos outros.
 - **Gerente:** sem ele, o lucro espera no caixa de cada loja até você passar por lá (até 2 h com você longe). Com ele, o dinheiro de todas cai direto na conta, mesmo com o jogo fechado.
 - **Loja de roupas:** corpo masculino ou feminino, oito rostos, oito estilos de barba, cabelos, tons de pele, camisas, calças, saias, ternos, vestidos, moda praia, calçados, chapéus, óculos, brincos, colares, relógios e pulseiras, com cores. Prove antes de pagar; só aparência, sem vantagem no jogo.
 - **Evolução:** obras no próprio cenário, expansão do salão, 10 níveis por equipamento, treinos da equipe, melhorias do dono, vantagens permanentes por estrelas e filiais sem limite depois de completar um negócio.
 - **Economia:** ingredientes, salários, gorjetas, produto em alta, horário de pico, lucro dos negócios enquanto você está em outro ou com o jogo fechado, e um painel de finanças.
-- **Objetivos:** missões sem prazo, conquistas em níveis e nível do dono, que pagam em estrelas. Dinheiro só vem dos negócios: não há presentes nem prêmio diário.
+- **Objetivos:** missões sem prazo, conquistas em níveis e nível do dono, que pagam em estrelas. As primeiras receitas vêm do trabalho. Imóveis alugados e a poupança também podem render depois.
 - **Vários jogadores:** cada um com nome, nível, dinheiro, estrelas e negócios próprios. A tela inicial mostra todos e você escolhe quem vai jogar.
 - **Sem anúncios, sem compras, sem cadastro.** O progresso fica no navegador, com cópia de segurança em código nos Ajustes e, se você quiser, num repositório privado seu no GitHub.
 - **Instalável (PWA)** e joga sem internet depois da primeira visita.
@@ -58,7 +61,7 @@ O push na `main` testa, compila e publica no GitHub Pages (`.github/workflows/pa
 | `tests/` | Testes automáticos, inclusive os robôs que jogam até o fim. |
 | `scripts/` | Preparação dos modelos, ícones, balanceamento e teste no navegador. |
 
-A simulação não conhece a tela nem o nome dos negócios. Por isso os testes jogam horas em segundos, e um negócio novo é só um arquivo de dados: veja [docs/NOVO-NEGOCIO.md](docs/NOVO-NEGOCIO.md). Decisões de arquitetura, desempenho e testes estão em [docs/TECNICO.md](docs/TECNICO.md).
+A simulação não conhece a tela nem o nome dos negócios. Por isso os testes jogam horas em segundos, e um negócio novo é só um arquivo de dados: veja [como adicionar um negócio](docs/NOVO-NEGOCIO.md) ou [como adicionar móveis, imóveis e áreas](docs/NOVO-CONTEUDO.md). Decisões de arquitetura, desempenho e testes estão em [docs/TECNICO.md](docs/TECNICO.md).
 
 ## Créditos
 

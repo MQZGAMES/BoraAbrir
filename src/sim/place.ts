@@ -74,7 +74,7 @@ export abstract class Site {
   stow(k: string) { const i = this.items.findIndex(q => 'i:' + q.u === k); if (i < 0) return false; const [q] = this.items.splice(i, 1); this.g.store(q.i, q.c); return true; }
   /** What selling it gives; 0 when it cannot be sold. */
   worth(k: string) { const p = this.items.find(q => 'i:' + q.u === k); return p ? this.g.resale(p.i) : 0; }
-  sell(k: string) { const i = this.items.findIndex(q => 'i:' + q.u === k); if (i < 0) return 0; const [q] = this.items.splice(i, 1), n = this.g.resale(q.i); this.g.earn(n, 'vmovel', q.i); return n; }
+  sell(k: string) { const i = this.items.findIndex(q => 'i:' + q.u === k); const n = i < 0 ? 0 : this.g.resale(this.items[i].i); if (!n) return 0; const [q] = this.items.splice(i, 1); this.g.earn(n, 'vmovel', q.i); return n; }
   piece(k: string): Piece | undefined { const p = k[0] === 'i' ? this.items.find(p => p.u === +k.slice(2)) : undefined; return p && pieceOf(p); }
   /** Surfaces that hold small things. */
   tops(k: string): Piece[] { return this.items.map(pieceOf).filter(p => p.k !== k && p.item!.top !== undefined); }

@@ -31,7 +31,7 @@ export const plotOf = (home: string) => PLOTS.find(p => p.homes.includes(home))!
 /** Places to spend time at, also on the map and in the phone. */
 export const SPOTS: { id: string; name: string; text: string; icon: string; color: string; x: number; z: number }[] = [
   { id: 'praca', name: 'Praça do Chafariz', text: 'Sente à sombra e faça um pedido', icon: 'star', color: '#e08a3c', x: 43, z: 31.1 }, { id: 'praia', name: 'Praia', text: 'Guarda-sóis, espreguiçadeiras e mar', icon: 'sun', color: '#12a5b8', x: 36.6, z: 71.4 },
-  { id: 'quadra', name: 'Quadra do bairro', text: 'Bata uma bola com a turma', icon: 'target', color: '#3fae5f', x: 11, z: 54.6 }, { id: 'parque', name: 'Parque dos Balanços', text: 'Balanços, bancos e sombra', icon: 'heart', color: '#d2608f', x: 128.2, z: 54.4 },
+  { id: 'quadra', name: 'Quadra do bairro', text: 'Bancos ao lado do jogo da turma', icon: 'target', color: '#3fae5f', x: 11, z: 54.6 }, { id: 'parque', name: 'Parque dos Balanços', text: 'Balanços, bancos e sombra', icon: 'heart', color: '#d2608f', x: 128.2, z: 54.4 },
 ];
 /** Where the player appears when leaving a place or arriving from the map: a business, `home:<home or building>` or `spot:<id>`. */
 export const outside = (id: string) => { const [k, v] = id.split(':'), s = k === 'spot' && SPOTS.find(s => s.id === v); if (s) return { x: s.x, z: s.z }; const l = k === 'home' ? plotOf(v) ?? PLOTS.find(p => p.at === v)! : lotById(k === 'lot' ? v : id) ?? LOTS[0]; return { x: l.door, z: l.front + 2.1 }; };

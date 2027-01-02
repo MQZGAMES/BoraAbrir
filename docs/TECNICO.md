@@ -12,9 +12,22 @@ data  →  sim  →  gfx / ui / audio
 ## Cidade
 
 - `data/city.ts` descreve ruas, lotes, casas, objetos e faixas uma só vez; a simulação, o cenário 3D, o minimapa e o mapa leem os mesmos números.
-- `sim/city.ts` move o jogador, os moradores e os carros (que param para pedestres e no semáforo) e avisa com eventos: chegou a um lugar, recolheu o caixa. O número de moradores cresce com os negócios abertos.
-- Só uma cena existe por vez (loja, cidade ou provador). `main.ts` troca entre elas atrás da cortina; a loja que ficou para trás rende pela mesma conta de sempre (`passive`).
+- `sim/city.ts` move o jogador, os moradores e os carros (que param para pedestres e no semáforo) e emite eventos ao alcançar uma porta, usar um objeto ou recolher o caixa. O número de moradores cresce com os negócios abertos.
+- Só uma cena está ativa por vez (loja, residência, cidade ou provador). `main.ts` troca entre elas atrás da cortina; a loja que ficou para trás rende pela mesma conta de sempre (`passive`).
 - **Dinheiro parado:** sem gerente, o lucro de uma loja fica em `till` até o jogador passar pela porta; com gerente vai para a conta. Missões, níveis e conquistas pagam só estrelas; há um teste para isso.
+
+## Construção e residências
+
+- `sim/place.ts` descreve o posicionamento de peças e suas restrições. `sim/build.ts` usa a mesma transação de edição para `HomeSite` e `ShopSite`. A confirmação aplica a mudança e atualiza os caminhos. O histórico de desfazer pertence à sessão de edição.
+- A prévia verifica dimensões, portas e o acesso às estações antes de confirmar. Máquinas essenciais e postos ligados a tarefas têm regras adicionais. Equipamentos operacionais integrados a um negócio usam as regras daquele negócio. Móveis do catálogo comum podem ser guardados e levados a outro local compatível.
+- `data/homes.ts` define plantas, entradas e piscinas. `data/starters.ts` lista o mobiliário inicial. `sim/homesim.ts` controla as interações. `gfx/homeview.ts` e `gfx/estates.ts` desenham interiores e fachadas.
+- O flat inicial pode ser decorado. Os móveis com que ele começa não geram dinheiro de revenda. Em uma visita, o jogador pode experimentar o ambiente antes de comprar.
+
+## Celular, computador e gestão
+
+- `ui/phone.ts` hospeda os aplicativos de `ui/phone-*.ts`. `ui/phonehost.ts` conecta compras, construção e viagens ao jogo. O computador usa os mesmos dados e oferece uma comparação em tabela.
+- O negócio atual simula clientes e equipe. Lojas distantes estimam o lucro pela taxa observada durante as visitas, com multiplicadores por gerente, escritório e filiais. O estoque exibido dessas lojas é o último registrado. Operações remotas de melhorias, contratação e obras atualizam o estado persistente.
+- As receitas e os custos de cada loja começam a ter detalhamento na v3.0. A conta registra o lucro estimado à distância separadamente do faturamento medido na cena.
 
 ## Personagem e roupas
 
@@ -41,7 +54,7 @@ O jogo e as miniaturas usam o mesmo `WebGLRenderer`. Miniaturas são desenhadas 
 
 ## Progresso e save
 
-`localStorage`, uma chave por jogador (`boraabrir.p.<id>`), com uma segunda cópia. O save único das versões anteriores (`boraabrir.save.v1`) vira o "Jogador 1" na primeira abertura. Salva a cada 5 s, ao trocar de negócio e ao esconder a página. A leitura valida cada campo e ignora o que não conhece, então um save antigo ou danificado não derruba o jogo. Saves da versão 1 entram na cidade com tudo o que tinham, mais o carrinho. Duas abas abertas: a mais antiga recarrega em vez de sobrescrever. A cópia em código (Ajustes) leva o progresso para outro aparelho.
+`localStorage`, uma chave por jogador (`boraabrir.p.<id>`), com uma segunda cópia. O save único das versões anteriores (`boraabrir.save.v1`) vira o "Jogador 1" na primeira abertura. Salva a cada 5 s, ao trocar de negócio e ao esconder a página. A leitura valida cada campo e ignora o que não conhece, então um save antigo ou danificado não derruba o jogo. Saves anteriores preservam o negócio, saldo, personagem e configurações. A migração da v3.0 adiciona o flat inicial aos saves que ainda não têm imóveis. Duas abas abertas: a mais antiga recarrega em vez de sobrescrever. A cópia em código (Ajustes) leva o progresso para outro aparelho.
 
 O relógio do aparelho define o lucro com o jogo fechado, com limite de horas. Não há servidor, portanto não há proteção contra quem altera o relógio ou o save.
 
@@ -77,6 +90,9 @@ Opcional. Um token e um repositório privado guardam todos os jogadores, um arqu
 | `tuner.test.ts` | A nitidez resiste a engasgos, volta depois de um momento pesado e não fica oscilando |
 | `save.test.ts` | Gravar, restaurar, save danificado, lucro offline, missões |
 | `play-*.test.ts` | Um robô completa cada negócio com três sementes, sem espera longa; loja completa anda sozinha |
+| `build.test.ts` | Mover, girar, guardar, vender e desfazer, com verificação das rotas |
+| `homes.test.ts` e `life.test.ts` | Layouts das casas, interações, patrimônio, migração e viagens |
+| `stress.test.ts` | Operação automática com diferentes combinações de móveis e estações |
 | `beach.test.ts` | Montar e fechar os lugares, aluguel, pedido repetido e o que fica guardado no save |
 | `campaign.test.ts` | O jogo inteiro num só save, do carrinho ao último negócio |
 | `city.test.ts` | Lotes sem sobreposição, todas as portas alcançáveis a pé, ninguém atravessa parede, trânsito sem batida, caixa e gerente |

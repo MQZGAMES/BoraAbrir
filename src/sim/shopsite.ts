@@ -1,9 +1,10 @@
+import { ITEM } from '../data/catalog';
 import { ITEMS } from '../data/items';
 import { SHAPES } from '../data/shapes';
 import { PAINTS } from '../data/finish';
 import type { Role, StationDef } from '../data/types';
 import type { Cash } from '../data/money';
-import { Piece, Site, Surface, Wall, body, half, newLay, pieceOf } from './place';
+import { Piece, Site, Surface, Wall, body, gap, half, newLay, pieceOf } from './place';
 import { EXTRA_STATIONS, Sim } from './sim';
 
 /** Front of the shop where the player may also put things: metres of pavement. */
@@ -22,6 +23,20 @@ export class ShopSite extends Site {
   get ref() { return this.sim.def.id; } get W() { return this.sim.W; } get D() { return this.sim.D; } private get lay() { return this.sim.lay; }
   get items() { return this.lay.items; } get style() { return this.lay.style; }
   protected next() { return ++this.lay.n; }
+  /** The closest placed computer within reach of the player. */
+  computer() {
+    const { x, z } = this.sim.player;
+    let nearest: (typeof this.items)[number] | undefined;
+    let distance = .95;
+    for (const item of this.items) {
+      if (ITEM.get(item.i)?.use !== 'pc') continue;
+      const d = gap(body(pieceOf(item)), x, z);
+      if (d > distance) continue;
+      distance = d;
+      nearest = item;
+    }
+    return nearest;
+  }
   get surfaces(): Surface[] {
     const d = this.sim.def, k = d.theme.kitchenZ, L: Surface[] = []; if (d.outdoor === 'beach') return L; L.push({ key: 'salao', name: 'Piso do salão', out: !!d.outdoor, m2: Math.round(this.W * (this.D - k)), base: '' }); if (k > 0) L.push({ key: 'cozinha', name: 'Piso da cozinha', out: !!d.outdoor, m2: Math.round(this.W * k), base: '' });
     if (!d.outdoor) L.push({ key: 'parede', name: 'Paredes', wall: true, m2: Math.round((this.W + this.D) * 2.9), base: '' }); return L;
