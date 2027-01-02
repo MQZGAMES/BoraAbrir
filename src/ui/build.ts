@@ -9,7 +9,7 @@ import type { Tool } from '../input';
 import { Build, type Ghost } from '../sim/build';
 import { fmt, type Game } from '../sim/game';
 import { body, gap, pieceOf, type Piece, type Site, type Surface } from '../sim/place';
-import { ShopSite } from '../sim/shopsite';
+import { ShopSite, stationVariant } from '../sim/shopsite';
 import { coin, glyph } from './glyphs';
 
 /** Scene that can be furnished. */
@@ -67,7 +67,7 @@ export class Workshop implements Tool {
   private sync() { this.view.sync(); }
   /** What to do after something changed in the place. */
   private changed(msg?: string) { this.h.game.dirty = true; this.sync(); this.show(); if (msg) this.say(msg, 2.2); }
-  private twin(p: Piece) { const s = this.shop; return s && p.station ? s.copies.find(c => c.piece.model === p.model && c.piece.def?.make?.out === p.def?.make?.out && '' + c.piece.def?.holds === '' + p.def?.holds) : undefined; }
+  private twin(p: Piece) { const s = this.shop; return s && p.def ? s.copies.find(c => stationVariant(c.piece.def!) === stationVariant(p.def!)) : undefined; }
   private act(a: string) {
     const B = this.build, g = B.ghost, [k, v, w] = a.split('|');
     switch (k) {
@@ -122,10 +122,20 @@ export class Workshop implements Tool {
     const open = !!this.shop?.sim.def.outdoor, hasOut = open || !!this.shop || this.site.surfaces.some(s => s.out), T = (id: Tab, t: string, n = 0) => `<button data-b="tab|${id}" class="${this.tab === id ? 'on' : ''}">${glyph(ICON[id])}${t}${n ? `<i>${n}</i>` : ''}</button>`, inv = Object.entries(this.h.game.s.inv).filter(([, n]) => n > 0), st = this.stations, mine = inv.reduce((n, e) => n + e[1], 0) + st.length, keep = this.tray.querySelector('.cats')?.scrollLeft ?? 0;
     const fits = (i: Item) => !(open && i.where === 'in') && !(!hasOut && i.where === 'out'), card = (act: string, model: string, name: string, foot: string, cls = '') => `<button class="ic ${cls}" data-b="${act}">${this.pic(model)}<b>${name}</b><small>${foot}</small></button>`; let body = '';
     if (this.tab === 'own') body = [...st.map(p => card('fetch|' + p.k, this.model(p), p.name, 'Guardado', 'mine')), ...inv.map(([k, n]) => { const [id, c] = k.split(':'), t = ITEM.get(id); return t ? card(`item|${id}|${c}`, modelOf(t, +c), t.name, n > 1 ? `Guardados: ${n}` : 'Guardado', 'mine') : ''; })].join('') || `<p class="empty">${glyph('box')}O que você guardar ou comprar pelo celular aparece aqui.</p>`;
-    else if (this.tab === 'copy') body = (this.shop?.copies ?? []).map(c => card('copy|' + c.of, this.model(c.piece), c.piece.name, coin + fmt(c.price), c.price > this.h.game.s.money ? 'poor' : '')).join('') || '<p class="empty">Nada mais para comprar deste tipo por enquanto.</p>';
+    else if (this.tab === 'copy' && this.shop) {
+      const decorModels = new Set(this.shop.sim.def.decor.filter(d => !d.retired).map(d => d.model));
+      const decorations = ITEMS3D.filter(i => decorModels.has(i.model) && fits(i));
+      body = [
+        ...this.shop.copies.map(c => card('copy|' + c.of, this.model(c.piece), c.piece.name, coin + fmt(c.price), c.price > this.h.game.s.money ? 'poor' : '')),
+        ...decorations.map(i => {
+          const stored = this.h.game.stored(i.id);
+          return card('item|' + i.id + '|0', i.model, i.name, stored ? `Guardados: ${stored}` : coin + fmt(i.price), stored ? 'mine' : i.price > this.h.game.s.money ? 'poor' : '');
+        }),
+      ].join('');
+    }
     else if (this.tab === 'paint') { const S = this.site.surfaces, s = S[this.surf] ?? S[this.surf = 0]; body = s ? (s.base ? '' : this.chip('', 'Original', true, s)) + (s.wall ? PAINTS : FLOORS.filter(f => !!f.out === !!s.out || s.out && ['tile', 'stone', 'concrete'].includes(f.pat))).map(f => this.chip(f.id, f.name, !!s.wall, s)).join('') : '<p class="empty">Aqui o chão é a areia da praia.</p>'; }
     else body = ITEMS3D.filter(i => i.cat === this.tab && fits(i) && (!this.style || i.style.includes(this.style as never))).sort((a, b) => a.price - b.price).map(i => { const n = this.h.game.stored(i.id); return card('item|' + i.id + '|0', i.model, i.name, n ? `Guardados: ${n}` : coin + fmt(i.price), n ? 'mine' : i.price > this.h.game.s.money ? 'poor' : ''); }).join('') || '<p class="empty">Nenhum item deste estilo aqui.</p>';
-    const S = this.site.surfaces; this.tray.className = 'tray shelf'; this.tray.innerHTML = `<div class="cats">${T('own', 'Guardados', mine)}${this.shop ? T('copy', 'Equipamentos') : ''}${S.length ? T('paint', 'Piso e parede') : ''}${(Object.keys(CATS) as Cat[]).map(c => T(c, CATS[c])).join('')}</div>${this.tab === 'paint' ? `<div class="surfs">${S.map((s, i) => `<button data-b="surf|${i}" class="${i === this.surf ? 'on' : ''}">${s.name}</button>`).join('')}</div>` : this.tab in CATS ? `<label class="sty">${glyph('style')}<select aria-label="Estilo"><option value="">Todos os estilos</option>${Object.entries(STYLES).map(([k, v]) => `<option value="${k}"${this.style === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}<div class="strip">${body}</div><div class="foot" hidden></div>`;
+    const S = this.site.surfaces; this.tray.className = 'tray shelf'; this.tray.innerHTML = `<div class="cats">${T('own', 'Guardados', mine)}${this.shop ? T('copy', 'Itens da loja') : ''}${S.length ? T('paint', 'Piso e parede') : ''}${(Object.keys(CATS) as Cat[]).map(c => T(c, CATS[c])).join('')}</div>${this.tab === 'paint' ? `<div class="surfs">${S.map((s, i) => `<button data-b="surf|${i}" class="${i === this.surf ? 'on' : ''}">${s.name}</button>`).join('')}</div>` : this.tab in CATS ? `<label class="sty">${glyph('style')}<select aria-label="Estilo"><option value="">Todos os estilos</option>${Object.entries(STYLES).map(([k, v]) => `<option value="${k}"${this.style === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}<div class="strip">${body}</div><div class="foot" hidden></div>`;
     this.tray.querySelector('.cats')!.scrollLeft = keep; this.tray.querySelector('.cats .on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); this.pics(); this.foot();
   }
   private chip(id: string, name: string, wall: boolean, s: Surface) { const now = (this.look?.s === s ? this.look.was : this.site.style[s.key]) ?? s.base, p = this.build.cost(s, id); return `<button class="ic sw ${now === id ? 'now' : ''}" data-b="try|${id}" data-id="${id}">${id ? `<img alt="" src="${swatch(id, wall)}">` : `<span class="orig">${glyph('undo')}</span>`}<b>${name}</b><small>${now === id ? 'Em uso' : p ? coin + fmt(p) : 'Grátis'}</small></button>`; }

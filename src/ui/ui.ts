@@ -5,7 +5,7 @@ import { HOMES, homeById } from '../data/homes';
 import { ITEMS } from '../data/items';
 import { stationName } from '../data/names';
 import { ACHIEVEMENTS, EQUIP_MAX, OWNER, PERKS, TEAM, levelNeed, type UpgradeDef } from '../data/progress';
-import type { BusinessDef, Role } from '../data/types';
+import { DUTY, isDuty, type BusinessDef, type Role } from '../data/types';
 import type { Look } from '../gfx/characters';
 import type { Icons } from '../gfx/icons';
 import type { Stage } from '../gfx/stage';
@@ -15,7 +15,7 @@ import type { Hint } from '../guide';
 import { fmt, type Game, type Mission, type Notice } from '../sim/game';
 import type { CitySim } from '../sim/city';
 import type { HomeSim } from '../sim/homesim';
-import { DUTY, STAFF_MAX, type ShopSite } from '../sim/shopsite';
+import type { ShopSite } from '../sim/shopsite';
 import type { Sim } from '../sim/sim';
 import type { Deed } from '../sim/homesim';
 import type { Cloud } from '../cloud/sync';
@@ -28,7 +28,7 @@ import type { AppId } from './phonehost';
 export interface Host {
   cloud: Cloud;
   game: Game; icons: Icons; sound: Sound; stage: Stage; /** exactly one of the four is alive */ readonly sim: Sim | null; readonly house: HomeSim | null; readonly site: ShopSite | null; readonly city: CitySim | null; readonly studio: Studio | null; playerLook(): Look; staffLook(role: Role, id?: string): Look;
-  /** Real travel: inside a business, inside a home, or to a spot of the town (`lot:`, `home:`, `spot:`; '' = where the player is). */ go(id: string): void; goHome(id: string): void; toCity(spot?: string): void; buyHome(id: string): boolean; phone(app?: AppId): void; build(): void; deed(i: number): void; buyBiz(id: string): boolean; hire(id: string): boolean; refreshPlayer(): void; focusGoal(): void; applySettings(): void; exportSave(): string; importSave(code: string): boolean; reset(): void; rename(name: string): void; change(): void; save(backup?: boolean): void; canInstall(): boolean; install(): void;
+  /** Real travel: inside a business, inside a home, or to a spot of the town (`lot:`, `home:`, `spot:`; '' = where the player is). */ go(id: string): void; goHome(id: string): void; toCity(spot?: string): void; buyHome(id: string): boolean; phone(app?: AppId): void; build(): void; deed(i: number): void; buyBiz(id: string): boolean; hire(id: string): boolean; recruit(id: string, role: Role): boolean; refreshPlayer(): void; focusGoal(): void; applySettings(): void; exportSave(): string; importSave(code: string): boolean; reset(): void; rename(name: string): void; change(): void; save(backup?: boolean): void; canInstall(): boolean; install(): void;
 }
 type Panel = 'up' | 'mis' | 'set'; type Kind = 'owner' | 'team' | 'perk' | 'equip';
 const el = <T extends HTMLElement>(html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as T; };
@@ -66,16 +66,30 @@ export class UI {
   private pic(id: string) { return `<img alt="" src="${this.src(id)}">`; } private src(id: string) { return id === BOUTIQUE ? this.h.icons.face('ava' + JSON.stringify(this.g.s.look), this.h.playerLook()) : this.h.icons.url(this.g.sellable(id)[0] ?? 'burger'); }
   /** Card of the place the player is standing next to in the city: enter, buy it or hire its manager. */
   private near(city: CitySim | null) {
-    if (city?.near?.id.startsWith('home:')) return this.door(city.near.id); const id = city?.near?.id ?? '', g = this.g, b = id && id !== BOUTIQUE ? g.s.biz[id] : null, man = !!b && g.hasManager(id), key = id && [id, b?.open, man, !!b && (g.passive(id) >= 1 || b.till >= 1), b ? '' : JSON.stringify(g.s.look)].join(), box = this.q('.place'); if (key !== this.nearKey) {
-      this.nearKey = key; box.hidden = !key; if (!key) { box.dataset.id = ''; return; } const same = box.dataset.id === id; box.dataset.id = id; const d = b ? bizById(id) : null, go = `<button class="btn ${b && !man ? 'blue' : ''}" data-a="go:${id}">${glyph('go')}Entrar</button>`; let sub = 'Roupas, cabelo, óculos e joias', acts = go;
-      if (d && !b!.open) { sub = `${d.kind} · ${d.tagline}`; acts = `<button class="btn" data-a="openbiz:${id}" data-cost="${d.open}" data-cur="coin">Comprar ${coin}${fmt(d.open)}</button>`; } else if (b && man) sub = `<b class="ok">${glyph('check')}${g.passive(id) >= 1 ? `O gerente cuida: <span data-min="${id}"></span>/min na conta` : 'Com gerente. Falta equipe para vender'}</b>`; else if (b) { sub = g.passive(id) >= 1 || b.till >= 1 ? `No caixa: ${coin}<b data-till="${id}"></b> · rende <span data-min="${id}"></span>/min` : 'Sem equipe ainda. Entre e comece a vender!'; acts += `<button class="btn gold" data-a="hire:${id}" data-cost="${g.managerCost(id)}" data-cur="coin"><span class="two"><small>Contratar gerente</small><span>${coin}${fmt(g.managerCost(id))}</span></span></button>`; }
-      box.style.setProperty('--a', placeColor(id)); box.innerHTML = `<div class="who"><span class="tile pic">${this.pic(id)}</span><span class="tx">${b && !b.open ? '<i class="sale">À venda</i>' : ''}<strong>${placeName(id)}</strong><small>${sub}</small></span></div><div class="acts">${acts}</div>`; if (!same) { box.style.animation = 'none'; void box.offsetWidth; box.style.animation = ''; }
-    } if (key) this.refresh(box);
+    if (city?.near?.id.startsWith('home:')) return this.door(city.near.id);
+    const id = city?.near?.id ?? '', g = this.g, b = g.s.biz[id], man = !!b && g.hasManager(id);
+    const earning = !!b && g.passive(id) >= 1, pending = !!b && b.till >= 1;
+    const key = id && [id, b?.open, man, earning, pending].join(), box = this.q('.place');
+    if (key !== this.nearKey) {
+      this.nearKey = key; box.hidden = !key;
+      if (!key) { box.dataset.id = ''; return; }
+      box.dataset.id = id; box.dataset.kind = 'biz';
+      const d = b && bizById(id), sale = d && !b.open;
+      const status = sale ? 'À venda' : man ? earning ? `<span data-min="${id}"></span>/min na conta` : 'Com gerente' : pending ? `${coin}<b data-till="${id}"></b> no caixa` : earning ? `<span data-min="${id}"></span>/min` : '';
+      const action = sale
+        ? `<button class="btn" data-a="openbiz:${id}" data-cost="${d.open}" data-cur="coin"><span class="two"><small>Comprar</small><span>${coin}${fmt(d.open)}</span></span></button>`
+        : `<button class="btn blue" data-a="go:${id}">Entrar</button>`;
+      const cost = b?.open && !man ? g.managerCost(id) : 0;
+      const hire = b?.open && !man ? `<button class="btn gold" data-a="hire:${id}" data-cost="${cost}" data-cur="coin" title="Contratar gerente" aria-label="Contratar gerente por ${fmt(cost)}"><span class="two">${glyph('case')}<small>${fmt(cost)}</small></span></button>` : '';
+      box.style.setProperty('--a', placeColor(id));
+      box.innerHTML = `<span class="place-label"><strong>${placeName(id)}</strong>${status ? `<small>${status}</small>` : ''}</span>${action}${hire}`;
+    }
+    if (key) this.refresh(box);
   }
   /** Card of a building of homes: every home behind this door. */
   private door(at: string) {
     const g = this.g, s = g.s, l = PLOTS.find(p => p.id === at)!, key = at + l.homes.map(h => s.homes[h] ? s.home === h ? 'm' : s.homes[h].let ? 'l' : 'o' : '-').join(''), box = this.q('.place'); if (key !== this.nearKey) {
-      this.nearKey = key; box.hidden = false; box.dataset.id = at; box.style.setProperty('--a', placeColor(at));
+      this.nearKey = key; box.hidden = false; box.dataset.id = at; box.dataset.kind = 'home'; box.style.setProperty('--a', placeColor(at));
       box.innerHTML = `<div class="flats">${l.homes.map(id => { const h = homeById(id), v = s.homes[id]; return `<div class="flat"><span class="tile ${v ? 't-purple' : 't-gray'}">${glyph('home')}</span><span class="tx"><strong>${h.name}</strong><small>${v ? s.home === id ? `<b class="here">${glyph('check')}Você mora aqui</b>` : v.let ? 'Alugado para outra família' : 'É seu' : `${h.kind} · ${h.tags.join(' · ')}`}</small></span>${v ? v.let ? `<button class="btn blue" data-a="phone:imoveis">Ver</button>` : `<button class="btn" data-a="gohome:${id}">${glyph('go')}Entrar</button>` : `<button class="btn blue sq" data-a="gohome:${id}" aria-label="Visitar ${h.name}">${glyph('eye')}</button><button class="btn" data-a="buyhome:${id}" data-cost="${h.price}" data-cur="coin">${coin}${fmt(h.price)}</button>`}</div>`; }).join('')}</div>`;
     } this.refresh(box);
   }
@@ -144,18 +158,36 @@ export class UI {
   private pUp() {
     const g = this.g, sim = this.h.sim; if (!sim && /equip|team/.test(this.tab.up)) this.tab.up = 'me'; const t = this.tab.up, hd = this.head('Melhorar', [...(sim ? [['equip', 'Máquinas'], ['team', 'Equipe']] as [string, string][] : []), ['me', 'Você'], ['style', 'Estrelas']]); let L = '';
     if (sim && t === 'equip') L = g.equipment().map(e => { const prod = e.item && sim.stations.some(s => s.def.model === e.model && s.make), full = e.lv >= EQUIP_MAX; return `<div class="card" data-c="${e.model}"><span class="tile pic"><img alt="" src="${this.h.icons.url(this.h.icons.variant(e.model))}"></span><span class="tx"><strong>${stationName(e.model)} <span style="color:var(--gold2)">Nv ${e.lv}</span></strong><small class="fx">${prod ? '+16% velocidade, +10% preço, +1 espaço' : '+2 de espaço por produto'}</small>${this.pips(e.lv, EQUIP_MAX)}</span>${full ? '<span class="max">Máximo</span>' : this.btn('buy:equip:' + e.model, g.equipCost(e.model))}</div>`; }).join('') + `<p class="note">Vale para todos os equipamentos do mesmo tipo em ${g.def.name}. Segure o botão para comprar vários.</p>`;
-    if (sim && t === 'team') L = TEAM.map(u => this.upg(u, 'team', g.team(u.id))).join('') + this.crew(sim);
+    if (sim && t === 'team') L = this.crew(sim) + `<div class="sec">${glyph('up')}Treinar equipe</div>` + TEAM.map(u => this.upg(u, 'team', g.team(u.id))).join('');
     if (t === 'me') L = `<div class="card"><span class="tile pic">${this.pic(BOUTIQUE)}</span><span class="tx"><strong>${placeName(BOUTIQUE)}</strong><small>Mude o corpo, o cabelo, as roupas e os acessórios</small></span><button class="btn blue" data-a="go:${BOUTIQUE}">${glyph('go')}Ir</button></div>` + OWNER.map(u => this.upg(u, 'owner', g.own(u.id))).join('') + `<p class="note">${sim ? 'Estas melhorias valem em todos os negócios.' : 'Estas melhorias valem em todos os negócios. Máquinas e equipe são melhoradas dentro de cada um.'}</p>`;
     if (t === 'style') L = PERKS.map(u => this.upg(u, 'perk', g.perk(u.id))).join('') + '<p class="note">Ganhe estrelas com missões, conquistas, níveis e clientes VIP.</p>';
     return hd + `<div class="list">${L}</div>`;
   }
-  /** Everybody who works here. Runners, waiters and cleaners can swap jobs, and more of them can be hired. */
   private crew(sim: Sim) {
-    const g = this.g, roles = g.def.roles, site = this.h.site!, staff = sim.agents.filter(a => a.kind === 'staff'), free = (['runner', 'waiter', 'cleaner'] as Role[]).filter(r => roles[r]), extra = sim.lay.staff.length, what: Record<Role, string> = { cashier: 'Atende a fila sem você', runner: 'Repõe o que falta, do mais urgente ao menos', waiter: 'Anota, leva o pedido à mesa e recebe', cleaner: 'Recolhe a louça e libera as mesas', cook: 'Deixa a máquina 60% mais rápida', manager: 'Recolhe o dinheiro e manda tudo para a sua conta' }, face = (r: Role) => `<span class="tile pic"><img alt="" src="${this.h.icons.face(g.s.cur + r, this.h.staffLook(r))}"></span>`;
-    const fixed = [...new Set(staff.filter(a => a.at || !DUTY[a.role!]).map(a => a.role!))].map(r => { const n = staff.filter(a => a.role === r).length; return `<div class="card">${face(r)}<span class="tx"><strong>${roles[r]}${n > 1 ? ` ×${n}` : ''}</strong><small>${what[r]}</small></span></div>`; }).join(''), loose = staff.filter(a => !a.at && DUTY[a.role!]).map(a => `<div class="card crew">${face(a.role!)}<span class="tx"><strong>${roles[a.role!] ?? DUTY[a.role!]}</strong><small>${what[a.role!]}</small>${free.length > 1 ? `<span class="jobs" role="group" aria-label="Função">${free.map(r => `<button class="${a.role === r ? 'on' : ''}" data-a="duty:${a.key}:${r}">${DUTY[r]}</button>`).join('')}</span>` : ''}</span></div>`).join('');
-    return `<div class="sec">${glyph('team')}Quem trabalha aqui</div>${fixed + loose || '<p class="note">Ninguém ainda. As primeiras vagas aparecem como marcas no chão da loja.</p>'}` + (staff.length ? `<div class="sec">${glyph('user')}Reforço na equipe <small>${extra}/${STAFF_MAX}</small></div>${extra >= STAFF_MAX ? '<p class="note">A equipe de reforço está completa.</p>' : free.map(r => `<div class="card">${face(r)}<span class="tx"><strong>${roles[r]}</strong><small>${what[r]}</small></span>${this.btn('staff:' + r, site.wage)}</div>`).join('')}<p class="note">Cada pessoa a mais custa mais que a anterior. Troque a função a qualquer hora, sem custo.</p>` : '');
+    const g = this.g, id = sim.def.id, names = sim.def.roles;
+    const roles = Object.keys(names) as Role[], free = roles.filter(isDuty);
+    const roster = g.teamRoster(id), floor = sim.agents.filter(a => a.kind === 'staff');
+    const face = (r: Role) => `<span class="tile pic"><img alt="" src="${this.h.icons.face(id + r, this.h.staffLook(r))}"></span>`;
+    const hires = roles.map(r => {
+      const total = roster.filter(a => a.role === r).length;
+      const reserve = total - floor.filter(a => a.role === r).length;
+      const cost = g.recruitCost(id, r);
+      return `<div class="card">${face(r)}<span class="tx"><strong>${names[r]}</strong><small>${fmt(total)} na equipe${reserve ? ` · ${fmt(reserve)} na reserva` : ''}</small></span><button class="btn" data-a="staff:${r}" data-cost="${cost}" data-cur="coin" aria-label="Contratar: ${names[r]}, ${fmt(cost)}">${coin}${fmt(cost)}</button></div>`;
+    }).join('');
+    const loose = free.length < 2 ? '' : floor.filter(a => a.role && isDuty(a.role)).map(a => `<div class="card crew">${face(a.role!)}<span class="tx"><strong>${names[a.role!]}</strong><span class="jobs" role="group" aria-label="Função">${free.map(r => `<button class="${a.role === r ? 'on' : ''}" data-a="duty:${a.key}:${r}">${DUTY[r]}</button>`).join('')}</span></span></div>`).join('');
+    return `<div class="sec">${glyph('team')}Contratar <small>${fmt(roster.length)} na equipe</small></div>${hires}<p class="note">Sem limite de contratações. Quem está de reserva entra quando há espaço e trabalho para a função.</p>${loose ? `<div class="sec">${glyph('user')}Distribuir funções</div>${loose}` : ''}`;
   }
-  private staff(r: string) { const s = this.h.sound; if (this.h.site?.hire(r as Role)) { s.sfx('win'); this.toast(glyph('team'), 'Gente nova na equipe!', this.g.def.roles[r as Role] ?? '', 't-green'); this.render(); this.h.save(); } else s.sfx('no'); }
+  private staff(role: string) {
+    const id = this.h.sim?.def.id, r = role as Role;
+    if (!id) return;
+    const s = this.h.sound;
+    if (!this.h.recruit(id, r)) { s.sfx('no'); return; }
+    s.sfx('win');
+    this.toast(glyph('team'), 'Contratação feita!', this.g.def.roles[r] ?? '', 't-green');
+    const top = this.sheet?.querySelector('.list')?.scrollTop ?? 0;
+    this.render();
+    this.sheet?.querySelector('.list')?.scrollTo(0, top);
+  }
   private pMis() {
     const s = this.g.s, hd = this.head('Missões', [['now', 'Agora', s.missions.some(m => m.got >= m.need)], ['ach', 'Conquistas']]); if (this.tab.mis === 'ach') return hd + `<div class="list">${ACHIEVEMENTS.map(a => { const t = s.ach[a.id] ?? 0, full = t >= a.tiers.length, goal = a.tiers[Math.min(t, a.tiers.length - 1)], v = s.stats[a.stat] ?? 0; return `<div class="card"><span class="tile ${full ? 't-gold' : t ? '' : 't-gray'}">${glyph(a.icon)}</span><span class="tx"><strong>${a.name}</strong><small>${a.text.replace('{n}', fmt(goal))}</small><span class="bar gold" style="--v:${Math.min(1, v / goal)}"><i></i><u>${full ? 'Completa' : `${fmt(v)} / ${fmt(goal)}`}</u></span></span><span class="max" style="min-width:52px">${t}/${a.tiers.length}<br>${full ? '' : `${star}${t + 1}`}</span></div>`; }).join('')}</div>`;
     return hd + `<div class="list">${s.missions.map((m, i) => { const ok = m.got >= m.need; return `<div class="card"><span class="tile ${m.item ? 'pic' : ok ? 't-green' : ''}">${m.item ? `<img alt="" src="${this.h.icons.url(m.item)}">` : glyph(mIcon[m.kind])}</span><span class="tx"><strong>${mText(m)}</strong><small>Vale ${star} ${m.stars}</small><span class="bar" style="--v:${m.got / m.need}"><i></i><u>${fmt(m.got)} / ${fmt(m.need)}</u></span></span>${ok ? `<button class="btn gold" data-a="claim:${i}">Pegar</button>` : ''}</div>`; }).join('')}<p class="note">Cada missão concluída dá lugar a outra. Não há prazo. Dinheiro só vem dos seus negócios.</p></div>`;

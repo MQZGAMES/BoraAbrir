@@ -1,7 +1,7 @@
 import { startsOn } from './act';
-import { BUSINESSES, bizById } from '../data/businesses';
+import { BUSINESSES, bizById, stationModels } from '../data/businesses';
 import { ITEMS } from '../data/items';
-import type { BusinessDef, UnlockDef } from '../data/types';
+import { isDuty, type BusinessDef, type Role, type UnlockDef } from '../data/types';
 import { ITEM } from '../data/catalog';
 import { HOMES, homeById } from '../data/homes';
 import { CASH, Cash, Tx } from '../data/money';
@@ -39,9 +39,32 @@ const list = (o: unknown): unknown[] => Array.isArray(o) ? o : [], fin = (n: unk
 const readItems = (o: unknown): Placed[] => { const seen = new Set<number>(); return (list(o) as Placed[]).filter(p => p && ITEM.has(p.i) && [p.u, p.x, p.z, p.r].every(fin) && Math.abs(p.x) < 99 && Math.abs(p.z) < 99 && !seen.has(p.u) && !!seen.add(p.u)).slice(0, 400).map(p => ({ u: p.u, i: p.i, x: p.x, z: p.z, r: ((Math.round(p.r) % 8) + 8) % 8, c: fin(p.c) && p.c >= 0 && p.c < Math.max(1, ITEM.get(p.i)!.tints?.length ?? 1) ? Math.floor(p.c) : 0, ...(p.on ? { on: 1 as const } : {}) })); };
 /** Changes of a shop: whatever does not make sense any more is dropped, the rest stays. */
 function readLay(o: unknown, b: BusinessDef, done: string[]): ShopLay | undefined {
-  if (!o || typeof o !== 'object') return undefined; const v = o as ShopLay, d = newLay(), ids = new Set([...b.start, ...b.unlocks.filter(u => u.add && done.includes(u.id)).map(u => u.add!)].map(s => s.id)); d.extra = (list(v.extra) as ShopLay['extra']).filter(e => e && key(e.id) && key(e.of) && (ids.has(e.of) || e.of[0] === '+') && !ids.has(e.id)).slice(0, 60).map(({ id, of }) => ({ id, of })); for (const e of d.extra) ids.add(e.id); const mine = (k: unknown): k is string => key(k) && (ids.has(k) || /^d:\d+$/.test(k) && +k.slice(2) < b.decor.length);
+  if (!o || typeof o !== 'object') return undefined;
+  const v = o as ShopLay, d = newLay(), ids = new Set(b.start.map(s => s.id));
+  for (const u of b.unlocks) if (u.add && done.includes(u.id)) ids.add(u.add.id);
+  const models = new Set(stationModels(b).filter(s => !s.vehicle).map(s => s.id));
+  for (const e of list(v.extra) as ShopLay['extra']) {
+    if (!e || !key(e.id) || !models.has(e.of) || ids.has(e.id)) continue;
+    ids.add(e.id); d.extra.push({ id: e.id, of: e.of });
+  }
+  const mine = (k: unknown): k is string => key(k) && (ids.has(k) || /^d:\d+$/.test(k) && +k.slice(2) < b.decor.length);
   for (const [k, p] of Object.entries(v.pos && typeof v.pos === 'object' ? v.pos : {})) if (mine(k) && Array.isArray(p) && p.length === 3 && p.every(fin) && Math.abs(p[0]) < 60 && Math.abs(p[1]) < 60) d.pos[k] = [p[0], p[1], p[2]]; d.off = [...new Set(list(v.off).filter(mine))]; d.items = readItems(v.items);
-  const ROLES = ['runner', 'waiter', 'cleaner']; d.staff = (list(v.staff) as ShopLay['staff']).filter(s => s && key(s.id) && ROLES.includes(s.role)).slice(0, 12).map(({ id, role }) => ({ id, role })); for (const [k, r] of Object.entries(words(v.jobs))) if (ROLES.includes(r)) d.jobs[k] = r as never; d.style = words(v.style); d.n = Math.max(fin(v.n) ? v.n : 0, ...d.items.map(p => p.u), 0); return d;
+  d.shut = [...new Set(list(v.shut).filter((id): id is string => key(id) && ids.has(id)))];
+  const team = new Map(b.unlocks.filter(u => u.hire).map(u => [u.id, u.hire!.role]));
+  d.n = d.items.reduce((n, p) => Math.max(n, p.u), Number.isSafeInteger(v.n) && v.n > 0 ? v.n : 0);
+  for (const e of d.extra) if (/^x\d+$/.test(e.id) && Number.isSafeInteger(+e.id.slice(1))) d.n = Math.max(d.n, +e.id.slice(1));
+  for (const s of list(v.staff) as ShopLay['staff']) {
+    if (!s || !key(s.id) || team.has(s.id) || !Object.hasOwn(b.roles, s.role)) continue;
+    team.set(s.id, s.role);
+    d.staff.push({ id: s.id, role: s.role });
+    if (/^h\d+$/.test(s.id) && Number.isSafeInteger(+s.id.slice(1))) d.n = Math.max(d.n, +s.id.slice(1));
+  }
+  for (const [k, r] of Object.entries(words(v.jobs))) {
+    const role = team.get(k);
+    if (role && isDuty(role) && Object.hasOwn(b.roles, r) && isDuty(r as Role)) d.jobs[k] = r as Role;
+  }
+  d.style = words(v.style);
+  return d;
 }
 const KINDS = ['serve', 'sell', 'earn', 'build', 'upgrade', 'clean', 'setup'];
 /** Tolerates partial, old or damaged data: anything invalid falls back to the default. */
@@ -133,7 +156,20 @@ export class Game {
   claim(i: number) { const m = this.s.missions[i]; if (!m || m.got < m.need) return null; this.s.missions.splice(i, 1); this.s.stars += m.stars; this.stat('missions'); this.addMission(); this.dirty = true; return m; }
 
   /* ── building ── */
-  sellable(biz: string) { const d = bizById(biz), done = this.s.biz[biz].done, out = new Set<string>(); for (const s of [...d.start, ...d.unlocks.filter(u => done.includes(u.id) && u.add).map(u => u.add!)]) if (s.make?.out && !ITEMS[s.make.out].raw) out.add(s.make.out); return [...out]; }
+  stations(biz: string, stored = false) {
+    const d = bizById(biz), b = this.b(biz);
+    const built = [...d.start, ...d.unlocks.flatMap(u => u.add && b.done.includes(u.id) ? [u.add] : [])];
+    const models = new Map(stationModels(d).map(s => [s.id, s]));
+    const copies = (b.lay?.extra ?? []).flatMap(e => {
+      const s = models.get(e.of);
+      return s ? [{ ...s, id: e.id }] : [];
+    });
+    const off = new Set(stored ? [] : b.lay?.off ?? []);
+    return [...built, ...copies].filter(s => !off.has(s.id));
+  }
+  sellable(biz: string) {
+    return [...new Set(this.stations(biz, true).flatMap(s => s.make?.out && !ITEMS[s.make.out].raw ? [s.make.out] : []))];
+  }
   cost(u: UnlockDef, d = this.def) { return Math.round(u.cost * d.scale); }
   available(biz = this.s.cur) { const d = bizById(biz), done = this.s.biz[biz].done; return d.unlocks.filter(u => !done.includes(u.id) && (u.after ?? []).every(a => done.includes(a))).sort((a, b) => a.cost - b.cost); }
   width(biz = this.s.cur) { const d = bizById(biz); return Math.max(d.width, ...d.unlocks.filter(u => u.grow && this.s.biz[biz].done.includes(u.id)).map(u => u.grow!)); }
@@ -157,7 +193,32 @@ export class Game {
   managerCost(id: string) { const u = this.managerDef(id); return Math.max(0, this.cost(u, bizById(id)) - (this.s.biz[id].paid[u.id] ?? 0)); }
   /** Hires from anywhere, no need to reach the pad. Returns the finished unlock so a running shop can show the newcomer. */
   hireManager(id: string) { const b = this.s.biz[id], u = this.managerDef(id); if (!b.open || b.done.includes(u.id) || !this.pay(this.managerCost(id), 'equipe', id)) return null; delete b.paid[u.id]; b.done.push(u.id); this.stat('built'); if (id === this.s.cur) this.progress('build'); this.finished(u, bizById(id)); return u; }
-  hasOffice(id: string) { return this.s.biz[id].done.includes('desk'); }
+  /** The first manager retains the original unlock, including any money already paid into it. */
+  recruitCost(id: string, role: Role) {
+    if (role === 'manager' && !this.hasManager(id)) return this.managerCost(id);
+    const d = bizById(id), first = d.unlocks.find(u => u.hire?.role === role);
+    const count = this.b(id).lay?.staff.filter(s => s.role === role).length ?? 0;
+    return Math.round(Math.max(220, first?.cost ?? 0) * d.scale * (1 + count * .65));
+  }
+  recruit(id: string, role: Role) {
+    const b = this.s.biz[id];
+    if (!b?.open || !Object.hasOwn(bizById(id).roles, role)) return null;
+    if (role === 'manager' && !this.hasManager(id)) return this.hireManager(id);
+    if (!this.pay(this.recruitCost(id, role), 'equipe', id)) return null;
+    const lay = b.lay ??= newLay(), contract = { id: 'h' + ++lay.n, role };
+    lay.staff.push(contract);
+    this.stat('hired');
+    return contract;
+  }
+  teamRoster(id: string) {
+    const d = bizById(id), b = this.b(id), jobs = b.lay?.jobs;
+    const original = d.unlocks.flatMap(u => u.hire && b.done.includes(u.id) ? [{ id: u.id, role: u.hire.role }] : []);
+    return [...original, ...(b.lay?.staff ?? [])].map(s => ({ id: s.id, role: jobs?.[s.id] ?? s.role }));
+  }
+  hasOffice(id: string) {
+    const b = this.b(id);
+    return b.done.includes('desk') || (b.lay?.extra.some(e => e.of === 'desk' && !b.lay!.off.includes(e.id)) ?? false);
+  }
   /** Everything resting in a shop goes to the account. */
   bank(id: string) { const b = this.s.biz[id]; let n = b.till; b.till = 0; if (id !== this.s.cur || this.s.where !== 'shop') for (const k in b.cash) { n += b.cash[k]; delete b.cash[k]; } if (n > 0) this.collect(n, id); return n; }
 
@@ -169,7 +230,7 @@ export class Game {
     box[id] = lv + 1; if (kind === 'team' && (biz !== this.s.cur || this.s.where !== 'shop')) this.b(biz).rate *= 1.04; this.stat('upgrades'); this.progress('upgrade'); this.xp(2); this.dirty = true; return true;
   }
   /** Equipment groups present in the current shop. */
-  equipment(biz = this.s.cur) { const d = bizById(biz), done = this.s.biz[biz].done, m = new Map<string, string | undefined>(); for (const s of [...d.start, ...d.unlocks.filter(u => done.includes(u.id) && u.add).map(u => u.add!)]) if (s.kind === 'producer' || s.kind === 'shelf' || (s.kind === 'counter' && !s.vehicle)) if (!m.has(s.model)) m.set(s.model, s.make?.out ?? (s.kind === 'shelf' ? s.holds![0] : undefined)); return [...m].map(([model, item]) => ({ model, item, lv: this.eq(model, biz) })); }
+  equipment(biz = this.s.cur) { const m = new Map<string, string | undefined>(); for (const s of this.stations(biz, true)) if (s.kind === 'producer' || s.kind === 'shelf' || (s.kind === 'counter' && !s.vehicle)) if (!m.has(s.model)) m.set(s.model, s.make?.out ?? (s.kind === 'shelf' ? s.holds![0] : undefined)); return [...m].map(([model, item]) => ({ model, item, lv: this.eq(model, biz) })); }
   equipCost(model: string, biz = this.s.cur) { return Math.round(equipCost(this.eq(model, biz)) * bizById(biz).scale); }
   buyEquip(model: string, biz = this.s.cur) { const lv = this.eq(model, biz); if (lv >= EQUIP_MAX || !this.pay(this.equipCost(model, biz), 'equip', biz)) return false; this.b(biz).eq[model] = lv + 1; if (biz !== this.s.cur || this.s.where !== 'shop') this.b(biz).rate *= 1.04; this.stat('upgrades'); this.progress('upgrade'); this.xp(2); return true; }
   /* ── clothes ── */

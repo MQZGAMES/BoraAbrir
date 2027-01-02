@@ -1,6 +1,7 @@
+import { stationModels } from '../data/businesses';
 import { ITEMS } from '../data/items';
 import { SHAPES } from '../data/shapes';
-import type { BusinessDef, Recipe, Role, StationDef, UnlockDef } from '../data/types';
+import { isDuty, type BusinessDef, type Recipe, type Role, type StationDef, type UnlockDef } from '../data/types';
 import { Game } from './game';
 import { Grid } from './grid';
 import { Piece, Rect, ShopLay, gap, half, isSolid, newLay, overlap, push, rect, turn } from './place';
@@ -11,13 +12,13 @@ export interface Seat { st: Station; i: number; x: number; z: number; yaw: numbe
 export interface Station {
   def: StationDef; id: string; x: number; z: number; rot: number; x0: number; z0: number; x1: number; z1: number; w: number; d: number;
   make?: Recipe; stock: Record<string, number>; inc: Record<string, number>; out: number; prog: number; busy: boolean; cash: number; queue: Agent[]; serve: number; attended: boolean; cashier: Agent | null; cook: Agent | null;
-  /** quarter turns are even numbers of `r` */ seats: Seat[]; /** queue positions */ line: [number, number][]; work: [number, number]; /** cook's place */ stove: [number, number]; /** the worker's place is free and can be reached */ open: boolean; /** just cleared table: seconds until it is wiped */ wet: number; /** not chosen by the team until then, after nobody managed to reach it */ avoid: number; born: number; access: number[]; dry: number; jolt: number; /** seconds its cash has been waiting for the manager */ held?: number;
+  /** quarter turns are even numbers of `r` */ seats: Seat[]; /** queue positions */ line: [number, number][]; work: [number, number]; /** cook's place */ stove: [number, number]; /** the worker's place is free and can be reached */ open: boolean; /** just cleared table: seconds until it is wiped */ wet: number; /** not chosen by the team until then, after nobody managed to reach it */ avoid: number; born: number; access: number[]; dry: number; jolt: number; /** seconds its cash has been waiting for the manager */ held?: number; collector?: Agent;
 }
 export interface Job { src: Station | null; dst: Station; item: string; n: number; phase: 'get' | 'put'; t: number; }
 export interface Agent {
   id: number; kind: 'player' | 'staff' | 'customer' | 'car' | 'moto'; x: number; z: number; yaw: number; v: number; speed: number; path: number[]; pi: number; fin: [number, number] | null; goals: number[]; carry: string[]; cap: number; look: number; anim: Anim; t: number; born: number;
   st: string; want: Record<string, number>; q: Station | null; seat: Seat | null; wait: number; bill: number; vip: boolean; list: string[]; shelf: Station | null; gone: boolean; bag: boolean; fails: number; emote: number;
-  role?: Role; at?: Station; job: Job | null; hold: number; ux?: string; /** already eaten at the table and not paid yet */ ate: string[]; rounds: number; /** unlock or contract this person came with */ key: string;
+  role?: Role; at?: Station; preferredPost?: string; collecting?: Station; job: Job | null; hold: number; ux?: string; /** already eaten at the table and not paid yet */ ate: string[]; rounds: number; /** unlock or contract this person came with */ key: string;
   /** cell reserved for standing: nobody else is sent there */ slot: number; /** closest distance to the next waypoint, seconds without getting closer, attempts to go round, seconds of free passage */ best: number; jam: number; tries: number; ghost: number; /** eaten, to be paid at the till */ owe: { items: string[]; rent?: string } | null;
 }
 export interface Pad { u: UnlockDef; x: number; z: number; need: number; paid: number; }
@@ -32,19 +33,21 @@ export const local = (s: { x: number; z: number; rot: number }, lx: number, lz: 
 const seated = (a: Agent) => a.st === 'wait' || a.st === 'eat' || a.st === 'order';
 /** Comfort points of a place as extra demand and tips: quick at first, then less and less. */
 export const charmOf = (n: number) => .35 * n / (n + 45);
-/** Stations any shop with table service can add in build mode: customers then pay on the way out and tables free up sooner. */
-export const EXTRA_STATIONS: StationDef[] = [{ id: '+till', kind: 'checkout', model: 'checkout', x: 0, z: 0 }];
 /** One shop, running. Pure logic: reads input, moves agents, emits events for the view and the audio. */
 export class Sim {
   stations: Station[] = []; byId = new Map<string, Station>(); agents: Agent[] = []; pads: Pad[] = []; ev: Ev[] = []; grid: Grid; W: number; readonly D: number; t = 0; input = { x: 0, z: 0 };
   player: Agent; /** furniture standing on the floor */ solids: { u: number; q: Rect }[] = []; /** extra demand and tips of a pleasant place, 0…0.35 */ charm = 0; rush = 0; hot = ''; aroma = 0; truck = { x: -30, phase: 0 as 0 | 1 | 2 | 3, t: 4 }; served = 0; still = 0; lastPad: Pad | null = null; recent: number[] = new Array(12).fill(0);
   /** A new shop starts with a few curious customers. */ private opening = 0; private nid = 1; private spawnT = 1; private carT = 3; private tick = 0; private rushT = 150; private hotT = 50; private vipT = 110; private wageT = 60; private bucketT = 0; private binT = 0; /** Since the player last stopped: items picked up (a bin beside the source must not swallow them) and whether the bin was used. */ private took = 0; private binned = false; private fullT = 0;
+  private crew: Agent[] = [];
+  private leadManager?: Agent;
+  private readonly stockCrew: boolean;
   constructor(public g: Game, public def: BusinessDef, private rnd: () => number = Math.random) {
+    this.stockCrew = !!def.truck && !stationModels(def).some(s => s.kind === 'producer' && s.make?.out && !s.make.truck);
     this.opening = g.b(def.id).served ? 0 : 4; this.D = def.depth; this.W = g.width(def.id); this.grid = new Grid(-9, -1, 42, this.D + 5);
     const b = g.b(def.id); for (const d of this.plan()) this.add(d, true); this.furnish(); this.arrange();
     for (const s of this.stations) { const v = b.stock[s.id]; if (v) this.refill(s, v); s.cash = Number.isFinite(b.cash[s.id]) ? b.cash[s.id] : 0; }
     this.remap(); this.player = this.agent('player', Math.min(6.2, this.W / 2), 3.4); this.player.yaw = .6;
-    for (const u of def.unlocks) if (b.done.includes(u.id) && u.hire) this.hire(u.hire.role, u.hire.at, true, u.id); for (const k of this.lay.staff) this.hire(k.role, k.at, true, k.id); this.refreshPads();
+    for (const u of def.unlocks) if (b.done.includes(u.id) && u.hire) this.hire(u.hire.role, u.hire.at, true, u.id); for (const k of this.lay.staff) this.hire(k.role, undefined, true, k.id); this.assignCrew(true); this.refreshPads();
   }
   /** The player walks in from the street. */
   enter() { const p = this.player; p.x = this.def.door; p.z = this.D - 1; p.yaw = Math.PI; this.out = false; }
@@ -53,16 +56,38 @@ export class Sim {
 
   /* ───── set-up ───── */
   private agent(kind: Agent['kind'], x: number, z: number): Agent { const a: Agent = { id: this.nid++, kind, x, z, yaw: 0, v: 0, speed: 2.5, path: [], pi: 0, fin: null, goals: [], carry: [], cap: 4, look: Math.floor(this.rnd() * 1e6), anim: 'idle', t: 0, born: this.t, st: '', want: {}, q: null, seat: null, wait: 0, bill: 0, vip: false, list: [], shelf: null, gone: false, bag: false, fails: 0, emote: 0, job: null, hold: 0, ate: [], rounds: 0, key: '', slot: -1, best: 1e9, jam: 0, tries: 0, ghost: 0, owe: null }; this.agents.push(a); return a; }
+  parasolNear() {
+    const { x, z } = this.player;
+    let best: Station | undefined, distance = .85;
+    for (const s of this.stations) {
+      if (!s.def.parasol) continue;
+      const d = rectDist(s, x, z);
+      if (d > distance) continue;
+      best = s; distance = d;
+    }
+    return best;
+  }
+  toggleParasol(id: string) {
+    if (this.parasolNear()?.id !== id) return false;
+    const shut = this.lay.shut, i = shut.indexOf(id);
+    if (i < 0) shut.push(id);
+    else shut.splice(i, 1);
+    this.g.dirty = true;
+    return true;
+  }
   /** Everything that stands in the shop now: original plan, what was built and bought, minus what is in storage. */
   plan(): StationDef[] {
-    const b = this.g.b(this.def.id), L = this.lay, all = [...this.def.start, ...this.def.unlocks.filter(u => u.add && b.done.includes(u.id)).map(u => u.add!)], src = new Map([...all, ...EXTRA_STATIONS].map(s => [s.id, s]));
-    for (const e of L.extra) { const t = src.get(e.of); if (t) all.push({ ...t, id: e.id }); } const seen = new Set<string>(); return all.filter(s => !L.off.includes(s.id) && !seen.has(s.id) && !!seen.add(s.id)).map(s => { const p = L.pos[s.id]; return p ? { ...s, x: p[0], z: p[1], rot: p[2] as 0 } : s; });
+    const { pos } = this.lay;
+    return this.g.stations(this.def.id).map(s => {
+      const p = pos[s.id];
+      return p ? { ...s, x: p[0], z: p[1], rot: p[2] as 0 } : s;
+    });
   }
   /** Brings the running shop in line with its layout: after every change in build mode. */
   sync() {
     const want = this.plan(), ids = new Set(want.map(s => s.id)); for (const s of this.stations.filter(s => !ids.has(s.id))) this.remove(s);
     for (const d of want) { const s = this.byId.get(d.id); if (!s) this.add(d, true); else if (s.x !== d.x || s.z !== d.z || s.rot !== (d.rot ?? 0)) this.place(s, d.x, d.z, d.rot ?? 0); }
-    for (const s of this.stations) { s.cook = s.cashier = null; } for (const a of this.agents) if (a.kind === 'staff') { const id = this.desk(a); a.at = id ? this.byId.get(id) : undefined; if (a.at && a.role === 'cashier') a.at.cashier = a; if (a.at && a.role === 'cook') a.at.cook = a; if (a.job) this.drop(a); }
+    for (const a of this.agents) if (a.job) this.drop(a);
     this.furnish(); this.remap(); this.was = null; this.refreshPads(); this.ev.push({ e: 'layout' });
   }
   /** Something ordered by phone may have its planned place taken by furniture: it goes to the closest free one, or to storage. */
@@ -77,14 +102,12 @@ export class Sim {
   }
   /** Why a station cannot go to storage: the shop would not work without it. */
   vital(id: string): string {
-    const s = this.byId.get(id); if (!s) return ''; const rest = this.stations.filter(o => o !== s), k = s.def.kind, name = (i: string) => ITEMS[i].name.toLowerCase(); if (s.def.vehicle) return 'A janela de entregas fica virada para a rua'; if (k === 'decor') return 'O gerente precisa da mesa dele';
+    const s = this.byId.get(id); if (!s) return ''; const rest = this.stations.filter(o => o !== s), k = s.def.kind, name = (i: string) => ITEMS[i].name.toLowerCase(); if (s.def.vehicle) return 'A janela de entregas fica virada para a rua'; if (s.id === 'desk') return 'O gerente precisa da mesa dele';
     if (s.make?.out && !rest.some(o => o.make?.out === s.make!.out)) return 'É o único lugar que faz ' + name(s.make.out); const d = this.def.dirty; if (d && this.room2(s, d) && !rest.some(o => this.room2(o, d))) return 'É o único destino de ' + name(d);
     if (k === 'counter' && !rest.some(o => o.def.kind === 'counter' && !o.def.vehicle)) return 'A loja precisa de um balcão'; if (k === 'checkout' && this.def.mode === 'shelf' && !rest.some(o => o.def.kind === 'checkout')) return 'A loja precisa de um caixa'; if (k === 'table' && this.def.mode === 'table' && !rest.some(o => o.def.kind === 'table')) return 'A loja precisa de uma mesa';
     const only = s.def.holds?.find(i => !rest.some(o => o.def.holds?.includes(i) && o.def.kind === s.def.kind)); return only && k === 'shelf' ? 'É o único expositor de ' + name(only) : '';
   }
   private room2(s: Station, item: string) { return s.def.kind === 'bin' || !!s.make?.in && item in s.make.in; }
-  /** Station somebody looks after, by contract. */
-  private desk(a: Agent) { return this.lay.staff.find(k => k.id === a.key)?.at ?? this.def.unlocks.find(u => u.id === a.key)?.hire?.at; }
   private remove(s: Station) {
     for (const a of [...s.queue]) this.leave(a, 'miss'); for (const q of s.seats) if (q.who) this.leave(q.who, 'miss'); for (const a of this.agents) if (a.shelf === s && a.st === 'shop') { a.shelf = null; this.leave(a); } if (s.cash > 0) { this.g.collect(s.cash); s.cash = 0; } this.keep(s); this.stations.splice(this.stations.indexOf(s), 1); this.byId.delete(s.id);
   }
@@ -143,7 +166,7 @@ export class Sim {
   /** Cells next to a chair; the closest ones when it stands in a corner. */
   private beside(q: Seat) { const g = this.grid; for (const R of [1.25, 1.8]) { const L: number[] = []; for (let x = q.x - R; x < q.x + R + .01; x += g.cs) for (let z = q.z - R; z < q.z + R + .01; z += g.cs) { const c = g.at(x, z); if (c >= 0 && !g.block[c] && Math.hypot(g.x(c) - q.x, g.z(c) - q.z) < R) L.push(c); } if (L.length) return L; } return []; }
   private remap() {
-    const g = this.grid; this.chart(); for (const a of this.agents) if (!seated(a) && a.kind !== 'car' && a.kind !== 'moto' && a.z < this.D && g.block[g.at(a.x, a.z)] === 1) { const c = g.nearest(a.x, a.z, 16); if (c >= 0 && this.inside(a)) { a.x = g.x(c); a.z = g.z(c); } }
+    const g = this.grid; this.chart(); this.assignCrew(); for (const a of this.agents) if (!seated(a) && a.kind !== 'car' && a.kind !== 'moto' && a.z < this.D && g.block[g.at(a.x, a.z)] === 1) { const c = g.nearest(a.x, a.z, 16); if (c >= 0 && this.inside(a)) { a.x = g.x(c); a.z = g.z(c); } }
     g.version++; for (const a of this.agents) { if (a.kind === 'car' || a.kind === 'moto') continue; if (a.path.length && a.goals.length) { const goals = a.goals.filter(c => !g.block[c]); const p = g.path(a.x, a.z, goals.length ? goals : a.goals.map(c => g.nearest(g.x(c), g.z(c))).filter(c => c >= 0)); if (p) { a.path = p; a.pi = 0; } } }
     for (const s of this.stations) s.queue.forEach((a, i) => !s.def.vehicle && this.toSpot(a, s, i));
     for (const a of this.agents) { if (a.kind === 'staff' && a.at) { const [x, z] = this.post(a.role!, a.at); this.go(a, x, z); } else if (a.st === 'toSeat' && a.seat) this.toSeat(a); else if (a.st === 'shop' && a.shelf) this.nextShelf(a); }
@@ -160,12 +183,77 @@ export class Sim {
   cashSpot(s: Station): [number, number] { if (s.def.kind === 'table') return [s.x, s.z]; if (s.def.auto && !s.def.vehicle) return local(s, 0, -.85); return local(s, -s.w / 2 + .55, -s.d / 2 - .55); }
   workSpot(s: Station): [number, number] { return s.work; }
   hire(role: Role, at?: string, quiet = false, key = '') {
-    if (!at) role = this.lay.jobs[key] ?? role; const s = at ? this.byId.get(at) : undefined, home = s ? this.post(role, s) : [this.W * .45 + this.rnd() * 2, 3.3]; const c = this.grid.nearest(home[0], home[1], 12), a = quiet ? this.agent('staff', s ? home[0] : this.grid.x(c), s ? home[1] : this.grid.z(c)) : this.agent('staff', this.def.door, this.D + 1);
-    a.role = role; a.at = s; a.key = key; a.st = 'post'; a.slot = this.grid.at(a.x, a.z); if (s && role === 'cashier') s.cashier = a; if (s && role === 'cook') s.cook = a; if (s) { if (quiet) a.yaw = s.rot * Math.PI / 2 + (role === 'cook' ? Math.PI : 0); else this.go(a, home[0], home[1]); } return a;
+    if (!at) role = this.lay.jobs[key] ?? role;
+    const post = at && this.byId.get(at), home = post ? this.post(role, post) : [this.W * .45 + this.rnd() * 2, 3.3];
+    const c = this.grid.nearest(home[0], home[1], 12);
+    const a = quiet ? this.agent('staff', post ? home[0] : this.grid.x(c), post ? home[1] : this.grid.z(c)) : this.agent('staff', this.def.door, this.D + 1);
+    a.role = role; a.preferredPost = at; a.key = key; a.st = 'post'; a.slot = this.grid.at(a.x, a.z);
+    this.crew.push(a);
+    if (!quiet) this.assignCrew();
+    return a;
+  }
+  /** Contracts are unlimited. Only people with work to cover enter the floor. */
+  private assignCrew(quiet = false) {
+    const tills = this.stations.filter(s => s.def.kind === 'counter' || s.def.kind === 'checkout');
+    const tables = this.stations.filter(s => s.def.kind === 'table').length;
+    const cooking = this.stations.filter(s => s.def.kind === 'producer' && s.make?.out && !s.make.truck);
+    const posts = new Map<Agent, Station>();
+    const active = new Set<Agent>();
+    const spaces = { manager: Math.max(1, tills.length + tables), runner: this.stations.length, cook: this.stations.length, waiter: tables + 1, cleaner: tables + 1 };
+    this.leadManager = this.crew.find(a => a.role === 'manager');
+    for (const s of this.stations) { s.cook = null; s.cashier = null; }
+    // Original jobs keep their assigned stations before filling open posts.
+    for (const a of this.crew) {
+      const s = a.preferredPost && this.byId.get(a.preferredPost);
+      const role = a.role;
+      if (s && (role === 'cashier' || role === 'cook') && !s[role]) {
+        s[role] = a;
+        posts.set(a, s);
+      }
+    }
+    for (const a of this.crew) {
+      const role = a.role!;
+      if (role === 'cashier' || (role === 'cook' && !this.stockCrew)) {
+        const s = posts.get(a) ?? (role === 'cashier' ? tills : cooking).find(s => !s[role] && !s.def.auto && !s.def.vehicle);
+        if (!s) continue;
+        s[role] = a;
+        if (a.at !== s) {
+          a.at = s;
+          const [x, z] = this.post(role, s);
+          if (quiet) { a.x = x; a.z = z; a.slot = this.grid.at(x, z); a.yaw = s.rot * Math.PI / 2 + (role === 'cook' ? Math.PI : 0); }
+          else this.go(a, x, z);
+        }
+      } else {
+        if (!this.def.unlocks.some(u => u.id === a.key) && spaces[role] <= 0) continue;
+        spaces[role]--;
+      }
+      active.add(a);
+    }
+    const onFloor = new Set(this.agents);
+    this.agents = this.agents.filter(a => {
+      if (a.kind !== 'staff' || active.has(a)) return true;
+      if (a.job) this.drop(a);
+      if (a.collecting?.collector === a) a.collecting.collector = undefined;
+      a.collecting = undefined; a.at = undefined; a.path = []; a.fin = null; a.goals = []; a.v = 0;
+      return false;
+    });
+    for (const a of active) {
+      if (onFloor.has(a)) continue;
+      if (!a.at) { a.x = this.def.door; a.z = this.D + 1; a.born = this.t; }
+      this.agents.push(a);
+    }
   }
   private post(role: Role, s: Station): [number, number] { return role === 'cook' ? s.stove : s.work; }
   /** Other duties for somebody who is not tied to a station. */
-  duty(key: string, role: Role) { const a = this.agents.find(a => a.key === key && a.kind === 'staff'); if (!a || a.at || a.role === 'manager') return false; this.lay.jobs[key] = role; a.role = role; if (a.job) this.drop(a); return true; }
+  duty(key: string, role: Role) {
+    const a = this.crew.find(a => a.key === key);
+    if (!a?.role || !isDuty(a.role) || !isDuty(role) || !this.def.roles[role]) return false;
+    this.lay.jobs[key] = role; a.role = role;
+    if (a.job) this.drop(a);
+    this.assignCrew();
+    this.g.dirty = true;
+    return true;
+  }
   refreshPads() { const b = this.g.b(this.def.id); this.pads = this.g.available(this.def.id).slice(0, 3).map(u => ({ u, ...this.padAt(u.add?.kind === 'decor' ? u.add.x : u.x, u.z), need: this.g.cost(u, this.def), paid: b.paid[u.id] ?? 0 })); }
 
   /** Building marks stay where the plan says while that floor is free; otherwise they move to the nearest free place. */
@@ -225,6 +313,7 @@ export class Sim {
   update(dt: number) {
     this.t += dt; this.movePlayer(dt); this.handPlayer(dt); this.padPay(dt); this.produce(dt); this.truckStep(dt); this.spawn(dt);
     for (const s of this.stations) if (s.def.kind === 'counter' || s.def.kind === 'checkout') this.serveStep(s, dt);
+    if (this.leadManager) for (const s of this.stations) s.held = s.cash > 0 ? (s.held ?? 0) + dt : 0;
     for (const a of this.agents) { a.t += dt; if (a.kind === 'staff') this.staff(a, dt); else if (a.kind === 'customer') this.customer(a, dt); else if (a.kind !== 'player') this.vehicle(a, dt); }
     this.separate(); if (this.agents.some(a => a.gone)) this.agents = this.agents.filter(a => !a.gone); this.cashStep(dt); this.events(dt); this.g.background(dt, this.def.id); this.g.s.played += dt;
   }
@@ -259,7 +348,7 @@ export class Sim {
   private wipe(s: Station, by?: Agent) { s.wet = .7; if (by) by.hold = .6; else { this.g.stat('cleaned'); this.g.progress('clean'); } this.ev.push({ e: 'wiped', st: s }); }
   private cashStep(dt: number) {
     const p = this.player, r = this.g.magnet;
-    for (const s of this.stations) if (s.cash > 0) { const [x, z] = this.cashSpot(s), d = s.def.kind === 'table' ? rectDist(s, p.x, p.z) : Math.hypot(p.x - x, p.z - z); if (d < (s.def.kind === 'table' ? r * .65 : r)) { const n = s.cash; s.cash = 0; this.g.collect(n); this.ev.push({ e: 'gain', x, z, n }); } }
+    for (const s of this.stations) if (s.cash > 0) { const [x, z] = this.cashSpot(s), d = s.def.kind === 'table' ? rectDist(s, p.x, p.z) : Math.hypot(p.x - x, p.z - z); if (d < (s.def.kind === 'table' ? r * .65 : r)) { const n = s.cash; s.cash = 0; s.held = 0; s.collector = undefined; this.g.collect(n); this.ev.push({ e: 'gain', x, z, n }); } }
   }
   private padPay(dt: number) {
     const p = this.player; this.lastPad = null; for (const pad of this.pads) { if (Math.abs(p.x - pad.x) > 1 || Math.abs(p.z - pad.z) > .95) continue; this.lastPad = pad; if (this.still < .3 || this.g.s.money < 1) break; const before = this.g.s.money, done = this.g.invest(pad.u, Math.max(1, pad.need * dt / 1.1)); pad.paid = this.g.b(this.def.id).paid[pad.u.id] ?? pad.need; if (before !== this.g.s.money || done) this.ev.push({ e: 'pay', pad, n: before - this.g.s.money }); if (done) this.build(pad.u); break; }
@@ -375,9 +464,33 @@ export class Sim {
   }
   /** The manager goes round the piles of cash and banks them. */
   private manager(a: Agent, dt: number, done: boolean) {
-    a.speed *= 1.25; a.hold -= dt; for (const s of this.stations) if (s.cash > 0) { const [x, z] = this.cashSpot(s), near = s.def.kind === 'table' ? rectDist(s, a.x, a.z) : Math.hypot(a.x - x, a.z - z); s.held = (s.held ?? 0) + dt; if (near < 1.3 || s.held > 14) { const n = s.cash; s.cash = 0; s.held = 0; this.g.collect(n); a.t = 0; this.ev.push({ e: 'gain', x, z, n }, { e: 'bank', n }); } }
-    if (!done || a.hold > 0) return; a.hold = .5; const go = this.stations.filter(s => s.cash > 0).sort((p, q) => q.cash - p.cash)[0]; if (go) { if (!this.goCells(a, this.aside(go))) go.held = 99; return; }
-    const d = this.byId.get('desk'); if (d) { const [x, z] = local(d, .15, -d.d / 2 - .2); if (Math.hypot(a.x - x, a.z - z) > .5) { if (a.t > 2) this.go(a, x, z); } else { this.face(a, d.rot * Math.PI / 2, 1); a.anim = 'work'; } } else if (a.t > 6) { a.t = 0; this.rest(a, 2 + this.rnd() * (this.W - 4), this.D - 2.4); }
+    a.speed *= 1.25;
+    a.hold -= dt;
+    for (const s of this.stations) if (s.cash > 0) {
+      const [x, z] = this.cashSpot(s), near = s.def.kind === 'table' ? rectDist(s, a.x, a.z) : Math.hypot(a.x - x, a.z - z);
+      if (near < 1.3 || (s.held ?? 0) > 14) {
+        const n = s.cash;
+        s.cash = 0; s.held = 0; s.collector = undefined;
+        this.g.collect(n); a.t = 0;
+        this.ev.push({ e: 'gain', x, z, n }, { e: 'bank', n });
+      }
+    }
+    if (!done || a.hold > 0) return;
+    a.hold = .5;
+    if (a.collecting?.collector === a) a.collecting.collector = undefined;
+    a.collecting = undefined;
+    const go = this.stations.filter(s => s.cash > 0 && !s.collector).sort((p, q) => q.cash - p.cash)[0];
+    if (go) {
+      if (this.goCells(a, this.aside(go))) { go.collector = a; a.collecting = go; }
+      else go.held = 99;
+      return;
+    }
+    const d = a === this.leadManager && (this.byId.get('desk') ?? this.stations.find(s => s.def.model === 'managerdesk'));
+    if (d) {
+      const [x, z] = local(d, .15, -d.d / 2 - .2);
+      if (Math.hypot(a.x - x, a.z - z) > .5) { if (a.t > 2) this.go(a, x, z); }
+      else { this.face(a, d.rot * Math.PI / 2, 1); a.anim = 'work'; }
+    } else if (a.t > 6) { a.t = 0; this.rest(a, 2 + this.rnd() * (this.W - 4), this.D - 2.4); }
   }
   /** Where the manager stands to collect: within reach of the cash, beside whoever works there and never in the way of the queue. */
   private aside(s: Station) { const g = this.grid, [x, z] = this.cashSpot(s), P = this.stations.flatMap(o => [o.work, o.stove]), R = s.def.kind === 'table' ? s.access : [...this.ring(s, 1.3, 0)].filter(c => Math.hypot(g.x(c) - x, g.z(c) - z) < 1.28), C = R.filter(c => !g.cost[c] && !P.some(p => Math.hypot(p[0] - g.x(c), p[1] - g.z(c)) < .8)); return C.length ? C : R.length ? R : [g.nearest(x, z, 8)]; }
@@ -412,7 +525,7 @@ export class Sim {
     const b = this.g.b(this.def.id), n = b.done.length; if (this.rush > 0) { this.rush -= dt; if (this.rush <= 0) this.ev.push({ e: 'rush', on: false }); } else if (n >= 4 && (this.rushT -= dt) <= 0) { this.rushT = 190; this.rush = 30; this.ev.push({ e: 'rush', on: true }); }
     if (n >= 3 && (this.hotT -= dt) <= 0) { this.hotT = 150; const L = this.g.sellable(this.def.id).filter(i => i !== this.hot); if (L.length) { this.hot = L[Math.floor(this.rnd() * L.length)]; this.ev.push({ e: 'hot', item: this.hot }); } }
     if (n >= 4) this.vipT -= dt;
-    if ((this.wageT -= dt) <= 0) { this.wageT = 60; const staff = this.agents.filter(a => a.kind === 'staff').length, w = Math.min(this.g.s.money * .05, staff * .9 * this.def.scale); this.g.s.money -= w; this.g.book(this.def.id, 'wages', w); if (w > 0) this.g.note('salario', -w, this.def.id); }
+    if ((this.wageT -= dt) <= 0) { this.wageT = 60; const w = Math.min(this.g.s.money * .05, this.crew.length * .9 * this.def.scale); this.g.s.money -= w; this.g.book(this.def.id, 'wages', w); if (w > 0) this.g.note('salario', -w, this.def.id); }
     if ((this.bucketT += dt) >= 10) { this.bucketT = 0; this.recent.unshift(0); this.recent.pop(); } if (this.t > 30) { const span = Math.min(this.t, 110 + this.bucketT), m = this.recent.reduce((a, c) => a + c, 0) / span * 60; b.rate += (m - b.rate) * Math.min(1, dt * (m > b.rate ? .06 : .006)); }
   }
   private keep(s: Station) { const b = this.g.b(this.def.id), v: Record<string, number> = {}; for (const k in s.stock) if (s.stock[k] > 0) v[k] = s.stock[k]; if (Object.keys(v).length) b.stock[s.id] = v; else delete b.stock[s.id]; if (s.cash > 0) b.cash[s.id] = s.cash; else delete b.cash[s.id]; }

@@ -95,7 +95,7 @@ export class Room {
   readonly paper = new THREE.Group();
   private decor(b: Builder) {
     const tables = [...this.def.start, ...this.def.unlocks.flatMap(u => u.add ? [u.add] : [])].filter(s => s.kind === 'table');
-    this.def.decor.forEach((d, i) => { const k = 'd:' + i, p = this.lay?.pos[k]; if ((d.w ?? 0) > this.W || this.lay?.off.includes(k)) return; if (d.model.startsWith('lamp')) { this.lamps.push([d.x, d.y ?? 2.5, d.z, d.model, tables.find(s => Math.abs(s.x - d.x) < 1 && Math.abs(s.z - d.z) < 1)?.id]); return; } b.geo(model(d.model), WHITE, { x: p?.[0] ?? d.x, y: d.y ?? 0, z: p?.[1] ?? d.z, ry: (d.rot ?? 0) + (p?.[2] ?? 0) * PI / 4, s: d.s ?? 1 }, true); });
+    this.def.decor.forEach((d, i) => { const k = 'd:' + i, p = this.lay?.pos[k]; if (d.retired || (d.w ?? 0) > this.W || this.lay?.off.includes(k)) return; if (d.model.startsWith('lamp')) { this.lamps.push([d.x, d.y ?? 2.5, d.z, d.model, tables.find(s => Math.abs(s.x - d.x) < 1 && Math.abs(s.z - d.z) < 1)?.id]); return; } b.geo(model(d.model), WHITE, { x: p?.[0] ?? d.x, y: d.y ?? 0, z: p?.[1] ?? d.z, ry: (d.rot ?? 0) + (p?.[2] ?? 0) * PI / 4, s: d.s ?? 1 }, true); });
   }
   private street(D: number) {
     const grass = grassTile(this.def.theme.ground, [26, 18]), walk = (rx: number, rz: number) => walkTile([rx, rz]), road = roadTile([22, 1]);

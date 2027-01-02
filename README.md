@@ -2,7 +2,7 @@
 
 **Do balcão ao império.** Jogo de gerenciamento em 3D, feito para o celular e jogado com um dedo: você atende, repõe, constrói, contrata e vai de um carrinho de lanche na praça a dono da cidade.
 
-**Jogar a versão 3.0.0:** https://mqzgames.github.io/BoraAbrir/
+**Jogar a versão 3.1.0:** https://mqzgames.github.io/BoraAbrir/
 
 ![Bora Abrir!](public/og.jpg)
 

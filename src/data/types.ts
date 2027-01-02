@@ -3,6 +3,10 @@ export type Kind = 'producer' | 'shelf' | 'counter' | 'checkout' | 'table' | 'bi
 export type Mode = 'counter' | 'shelf' | 'table';
 export type Role = 'cashier' | 'runner' | 'waiter' | 'cleaner' | 'cook' | 'manager';
 
+/** Floor duties that can be swapped without changing a specialist's contract. */
+export const DUTY = { runner: 'Repositor', waiter: 'Garçom', cleaner: 'Limpeza' };
+export const isDuty = (r: Role): r is keyof typeof DUTY => Object.hasOwn(DUTY, r);
+
 export interface ItemDef { id: string; name: string; price: number; /** carried by hand, never sold */ raw?: boolean; }
 
 export interface Recipe {
@@ -30,6 +34,8 @@ export interface StationDef {
   /** items displayed for sale and capacity of each one */
   holds?: string[]; cap?: number;
   seats?: 2 | 4;
+  /** Table with a built-in parasol that the player can fold. */
+  parasol?: true;
   /** queue of vehicles on the street instead of people */
   vehicle?: 'car' | 'moto';
   /** Place that only takes customers after this item is brought to it (chairs and parasol on the sand). It is folded after `lasts` customers; each one pays the price of the item as rent. */
@@ -49,7 +55,7 @@ export interface Theme {
   wall: string; wallLow: string; trim: string; accent: string; accent2: string; sky: string; ground: string; uniform: string; hat: string; counter: string;
   lamp: 'lamp' | 'lampwood'; /** furniture style */ set: 'diner' | 'wood' | 'tratto' | 'fine'; tempo: number; key: number;
 }
-export interface DecorDef { model: string; x: number; y?: number; z: number; rot?: number; s?: number; /** appears once the room is at least this wide */ w?: number; }
+export interface DecorDef { model: string; x: number; y?: number; z: number; rot?: number; s?: number; /** old decoration slot kept for save compatibility */ retired?: true; /** appears once the room is at least this wide */ w?: number; }
 export interface BusinessDef {
   id: string; name: string; kind: string; tagline: string; emoji: string; mode: Mode;
   /** price and cost multiplier */ scale: number; /** cash to open */ open: number;

@@ -1,6 +1,6 @@
 import type { BusinessDef, StationDef } from '../types';
 const dog = (id: string, x: number): StationDef => ({ id, kind: 'producer', model: 'dogcart', x, z: 1.4, make: { out: 'hotdog', time: 2.3, cap: 6 } });
-const table = (id: string, x: number, z: number): StationDef => ({ id, kind: 'table', model: 'plastictable', x, z, seats: 2 });
+const table = (id: string, x: number, z: number): StationDef => ({ id, kind: 'table', model: 'plastictable', x, z, seats: 2, parasol: true });
 /** The first business: a snack cart on the square, open air, short and cheap. It teaches the whole loop and pays for the first real shop. */
 export const cart: BusinessDef = {
   id: 'cart', name: 'Dogão da Praça', kind: 'Carrinho de lanche', emoji: '🌭', tagline: 'Onde tudo começa', challenge: 'Carrinho, pastel e caldo de cana na calçada', mode: 'counter', scale: .6, open: 0, outdoor: 'street',
@@ -22,5 +22,5 @@ export const cart: BusinessDef = {
     { id: 'hcook', label: 'Chapeiro', cost: 560, x: 3.8, z: 3.1, after: ['dog2'], hire: { role: 'cook', at: 'dog1' } },
     { id: 'hrun2', label: 'Ajudante', cost: 700, x: 10.6, z: 3.9, after: ['dog2'], hire: { role: 'runner' } },
   ],
-  decor: [{ model: 'parasol', x: 8.4, z: 7 }, { model: 'menuboard', x: 7, z: 9.3, rot: .2 }, { model: 'parasol', x: 12, z: 7, w: 14 }, { model: 'plantbush', x: .7, z: 9.2 }, { model: 'plantbush', x: 13.3, z: 9.2, w: 14 }],
+  decor: [{ model: 'parasol', x: 8.4, z: 7, retired: true }, { model: 'menuboard', x: 7, z: 9.3, rot: .2 }, { model: 'parasol', x: 12, z: 7, w: 14, retired: true }, { model: 'plantbush', x: .7, z: 9.2 }, { model: 'plantbush', x: 13.3, z: 9.2, w: 14 }],
 };

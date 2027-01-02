@@ -51,12 +51,12 @@ export const heavy = (g: Game, price: number) => price > g.s.money * .3;
 export const ROLE: Record<string, string> = { cashier: 'Atendente', runner: 'Ajudante', waiter: 'Garçom', cleaner: 'Limpeza', cook: 'Cozinheiro', manager: 'Gerente' };
 export const roleName = (d: BusinessDef, r: string) => (d.roles as Record<string, string>)[r] ?? ROLE[r];
 /** People at work: the original team plus whoever the player hired. */
-export const staffOf = (g: Game, id: string) => { const d = bizById(id), b = g.s.biz[id]; return [...d.unlocks.filter(u => u.hire && b.done.includes(u.id)).map(u => ({ id: u.id, role: u.hire!.role as string })), ...(b.lay?.staff ?? []).map(s => ({ id: s.id, role: (b.lay!.jobs[s.id] ?? s.role) as string }))]; };
+export const staffOf = (g: Game, id: string) => g.teamRoster(id);
 
 /* ───── production and demand ───── */
 export interface Flow { item: string; model: string; /** units a minute */ make: number; want: number; have: number; cap: number; }
 /** Stations standing in a shop, copies included. */
-export const stationsOf = (g: Game, id: string): StationDef[] => { const d = bizById(id), b = g.s.biz[id], L = b.lay, base = [...d.start, ...d.unlocks.filter(u => u.add && b.done.includes(u.id)).map(u => u.add!)], out = base.filter(s => !L?.off.includes(s.id)); for (const e of L?.extra ?? []) { const s = base.find(x => x.id === e.of); if (s && !L!.off.includes(e.id)) out.push({ ...s, id: e.id }); } return out; };
+export const stationsOf = (g: Game, id: string) => g.stations(id);
 /** What a shop can make of each product compared with what its customers ask for. An estimate from the same numbers the shop runs on. */
 export function flows(g: Game, id: string): Flow[] {
   const d = bizById(id), b = g.s.biz[id], S = stationsOf(g, id), items = g.sellable(id), done = b.done.length, p = done / d.unlocks.length, lv = (s: StationDef) => g.eq(s.model, id), cooks = new Set(d.unlocks.filter(u => u.hire?.role === 'cook' && b.done.includes(u.id)).map(u => u.hire!.at));

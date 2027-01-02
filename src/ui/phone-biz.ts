@@ -1,3 +1,4 @@
+import type { Role } from '../data/types';
 import { BUSINESSES, bizById } from '../data/businesses';
 import { ITEMS } from '../data/items';
 import { EQUIP_MAX, TEAM } from '../data/progress';
@@ -55,8 +56,15 @@ function summary(p: Phone, id: string) {
 }
 function team(p: Phone, id: string) {
   const g = p.g, d = bizById(id), S = staffOf(g, id), boss = g.hasManager(id), mgr = g.managerCost(id), gain = g.s.biz[id].rate * ((g.hasOffice(id) ? .6 : .45) - (g.s.biz[id].done.length > 3 ? .1 : 0)), desk = g.available(id).find(u => u.id === 'desk'), here = p.at === id, next = g.available(id).filter(u => u.hire && u.hire.role !== 'manager');
+  const count = new Map<Role, number>();
+  for (const employee of S) count.set(employee.role, (count.get(employee.role) ?? 0) + 1);
+  const hire = (Object.keys(d.roles) as Role[]).map((role, i) => {
+    const n = count.get(role) ?? 0;
+    return `<div class="p-row"><span class="p-facem">${p.face(id, role, role === 'manager' ? 7 : i * 13 + 3)}</span><span class="p-tx"><b>${roleName(d, role)}</b><small>${fmt(n)} na equipe</small></span>${p.buy(`biz.recruit:${id}:${role}`, 'Contratar', g.recruitCost(id, role), 'sm')}</div>`;
+  }).join('');
   return `<div class="p-grid g11"><section class="p-card p-boss ${boss ? 'on' : ''}"><span class="p-facel">${p.face(id, 'manager', 7, 96)}</span><span class="p-tx"><b>${boss ? 'Gerente no comando' : 'Contrate um gerente'}</b><small>${boss ? g.hasOffice(id) ? 'Com escritório, o negócio rende 60% sem você.' : 'O negócio rende 45% sem você e o dinheiro cai direto na conta.' : `Rende ${gain > 0 ? `+${rate(gain)} por minuto` : 'mais'} sem você, e o dinheiro cai direto na conta.`}</small></span>${boss ? desk ? p.buy(`biz.order:${id}:desk`, 'Montar escritório', g.owes(desk, id), 'wide', here ? HERE : '') : '' : p.buy(`biz.manager:${id}`, 'Contratar', mgr, 'wide')}</section>
-<section class="p-card"><h2>Equipe<strong>${S.length}</strong></h2>${S.length ? `<div class="p-faces">${S.map((s, i) => `<div><span>${p.face(id, s.role, s.role === 'manager' ? 7 : i * 13 + 3)}</span><small>${roleName(d, s.role)}</small></div>`).join('')}</div>` : `<div class="p-empty sm">${pg('team')}<b>Só você por enquanto</b><span>A primeira contratação muda tudo.</span></div>`}${next.slice(0, 3).map(u => `<div class="p-row"><span class="p-facem">${p.face(id, u.hire!.role, u.id.length * 7)}</span><span class="p-tx"><b>${u.label}</b><small>Vaga aberta</small></span>${p.buy(`biz.order:${id}:${u.id}`, '', g.owes(u, id), 'sm', here ? HERE : '')}</div>`).join('')}</section>
+<section class="p-card"><h2>Contratar<strong>${fmt(S.length)} na equipe</strong></h2>${hire}<p class="p-note">Sem limite de contratações. Quem está de reserva entra quando há espaço e trabalho para a função.</p></section>
+${next.length ? `<section class="p-card"><h2>Vagas do projeto</h2>${next.map(u => `<div class="p-row"><span class="p-facem">${p.face(id, u.hire!.role, u.id.length * 7)}</span><span class="p-tx"><b>${u.label}</b></span>${p.buy(`biz.order:${id}:${u.id}`, '', g.owes(u, id), 'sm', here ? HERE : '')}</div>`).join('')}</section>` : ''}
 <section class="p-card"><h2>Treinos<small>só deste negócio</small></h2>${TEAM.map(u => { const l = g.team(u.id, id), max = l >= u.max; return `<div class="p-row"><span class="p-ci xbig" style="--c:#5b6cf0">${pg(u.icon)}</span><span class="p-tx"><b>${u.name}</b><small>${max ? u.fx(l) : `${l ? u.fx(l) : u.desc}${l ? ` <i class="up">${pg('go')}${u.fx(l + 1)}</i>` : ''}`}</small><span class="p-pips">${Array.from({ length: u.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span></span>${max ? '<span class="p-lbl xok">Máximo</span>' : p.buy(`biz.team:${id}:${u.id}`, '', g.ucost(u, 'team', id), 'sm')}</div>`; }).join('')}</section></div>`;
 }
 function machines(p: Phone, id: string) {
@@ -85,6 +93,10 @@ export const manage: App = {
   part: p => attention(p),
   act: {
     go: (p, id) => p.h.goBiz(id),
+    recruit(p, id, role) {
+      if (p.h.recruit(id, role as Role)) p.good('team', 'Contratação feita!', roleName(bizById(id), role), 'win');
+      else p.bad('Saldo insuficiente para contratar');
+    },
     manager(p, id) { const c = p.g.managerCost(id); if (p.h.hireManager(id)) p.good('case', 'Gerente contratado!', `${bizById(id).name}: o dinheiro cai direto na conta`, 'win'); else p.bad(`Faltam ${fmt(Math.ceil(c - p.g.s.money))} para contratar`); },
     order(p, id, u) { const d = bizById(id), x = d.unlocks.find(k => k.id === u)!; if (p.at === id) return p.bad(HERE); if (p.g.order(x, id)) p.good(unlockIcon(x), x.hire ? `${x.label} na equipe!` : `${x.label}: pronto!`, d.name, 'built'); else p.bad('Não deu para fazer agora'); },
     equip(p, id, m) { if (p.g.buyEquip(m, id)) p.good('machine', `${stationLabel(m)} nível ${p.g.eq(m, id)}`, bizById(id).name, 'grow'); else p.bad('Não deu para melhorar agora'); },

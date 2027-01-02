@@ -2,19 +2,17 @@ import { ITEM } from '../data/catalog';
 import { ITEMS } from '../data/items';
 import { SHAPES } from '../data/shapes';
 import { PAINTS } from '../data/finish';
-import type { Role, StationDef } from '../data/types';
+import type { StationDef } from '../data/types';
 import type { Cash } from '../data/money';
 import { Piece, Site, Surface, Wall, body, gap, half, newLay, pieceOf } from './place';
-import { EXTRA_STATIONS, Sim } from './sim';
+import { Sim } from './sim';
+import { stationModels } from '../data/businesses';
 
 /** Front of the shop where the player may also put things: metres of pavement. */
 const STRIP: [number, number] = [.22, 1];
 /** Hanging things that make sense under the open sky. */
-const AIRY = new Set(['stringlights', 'bunting', 'pergola']);
-const BASE: Record<string, number> = { table: 60, shelf: 90, checkout: 120, producer: 160, counter: 130, bin: 15 };
-const EXTRA_MAX = 14;
-export const STAFF_MAX = 4;
-export const DUTY: Partial<Record<Role, string>> = { runner: 'Repositor', waiter: 'Garçom', cleaner: 'Limpeza' };
+const AIRY = new Set(['stringlights', 'bunting', 'pergola', 'shop-stringlight']);
+const BASE: Record<string, number> = { table: 60, shelf: 90, checkout: 120, producer: 160, counter: 130, bin: 15, decor: 160 };
 
 /** A shop being furnished: stations of the business, original decoration and catalogue items, all free to move. */
 export class ShopSite extends Site {
@@ -46,15 +44,18 @@ export class ShopSite extends Site {
   sync() { this.sim.sync(); }
 
   /* ── pieces ── */
-  private station(d: StationDef, k = 's:' + d.id): Piece { const h = SHAPES[d.model]; return { k, spot: 'floor', name: h.label + (d.make?.out && d.kind === 'producer' ? ' · ' + ITEMS[d.make.out].name : ''), x: d.x, z: d.z, r: (d.rot ?? 0) * 2, w: h.foot[0], d: h.foot[1], h: h.h, model: d.model, def: d, station: true, square: true }; }
+  private station(d: StationDef, k = 's:' + d.id): Piece {
+    const h = SHAPES[d.model], item = d.make?.out ?? (d.kind === 'shelf' && d.holds?.length === 1 ? d.holds[0] : undefined);
+    const name = item ? h.label + ' · ' + ITEMS[item].name : h.label;
+    return { k, spot: 'floor', name, x: d.x, z: d.z, r: (d.rot ?? 0) * 2, w: h.foot[0], d: h.foot[1], h: h.h, model: d.model, def: d, station: true, square: true };
+  }
   /** Original decoration still in place, with the changes of the player. */
-  decor(all = false): Piece[] { return this.sim.def.decor.flatMap((d, i) => { const k = 'd:' + i, off = this.lay.off.includes(k); if ((d.w ?? 0) > this.W || off !== all && all || off && !all) return []; const p = this.lay.pos[k], wall = (d.y ?? 0) > .1; return [{ k, spot: 'floor' as const, name: wall ? 'Enfeite da parede' : 'Decoração original', x: p?.[0] ?? d.x, z: p?.[1] ?? d.z, r: p?.[2] ?? 0, w: .7, d: .7, h: 1, model: d.model, soft: true, fixed: wall || undefined }]; }); }
+  decor(all = false): Piece[] { return this.sim.def.decor.flatMap((d, i) => { const k = 'd:' + i, off = this.lay.off.includes(k); if (d.retired || (d.w ?? 0) > this.W || off !== all && all || off && !all) return []; const p = this.lay.pos[k], wall = (d.y ?? 0) > .1; return [{ k, spot: 'floor' as const, name: wall ? 'Enfeite da parede' : 'Decoração original', x: p?.[0] ?? d.x, z: p?.[1] ?? d.z, r: p?.[2] ?? 0, w: .7, d: .7, h: 1, model: d.model, soft: true, fixed: wall || undefined }]; }); }
   piece(k: string): Piece | undefined { if (k[0] === 'i') return super.piece(k); if (k[0] === 'd') return this.decor().find(p => p.k === k); const s = this.sim.byId.get(k.slice(2)); return s && { ...this.station(s.def), x: s.x, z: s.z, r: s.rot * 2, fixed: s.def.vehicle ? true : undefined }; }
   others(k: string): Piece[] { return [...this.sim.stations.map(s => this.piece('s:' + s.id)!), ...this.decor(), ...this.items.map(pieceOf).filter(p => p.spot === 'floor')].filter(p => p.k !== k); }
   /** Everything of this shop waiting in storage. */
   storage(): Piece[] { const all = this.all(); return [...this.lay.off.filter(k => k[0] !== 'd' || k[1] !== ':').flatMap(id => { const d = all.get(id); return d ? [this.station(d)] : []; }), ...this.decor(true)]; }
-  /** Plans of every station this shop has, copies included. */
-  private all() { const d = this.sim.def, done = this.g.b(this.ref).done, m = new Map([...d.start, ...d.unlocks.filter(u => u.add && done.includes(u.id)).map(u => u.add!), ...EXTRA_STATIONS].map(s => [s.id, s])); for (const e of this.lay.extra) { const t = m.get(e.of); if (t) m.set(e.id, { ...t, id: e.id }); } return m; }
+  private all() { return new Map(this.g.stations(this.ref, true).map(s => [s.id, s])); }
   put(p: Piece) { if (p.k[0] === 'i') return super.put(p); const id = p.k[0] === 's' ? p.k.slice(2) : p.k; this.lay.pos[id] = [p.x, p.z, p.station ? p.r / 2 : p.r]; this.lay.off = this.lay.off.filter(k => k !== id); }
   keeps(k: string) { return k[0] === 's' ? this.sim.vital(k.slice(2)) : ''; }
   stow(k: string) { if (k[0] === 'i') return super.stow(k); if (this.keeps(k)) return false; const id = k[0] === 's' ? k.slice(2) : k; if (!this.lay.off.includes(id)) this.lay.off.push(id); return true; }
@@ -63,10 +64,24 @@ export class ShopSite extends Site {
 
   /* ── more equipment ── */
   /** Each copy of the same station costs more than the one before. */
-  price(of: string, less = 0) { const d = this.all().get(of)!, n = this.lay.extra.filter(e => e.of === of).length - less; return Math.round((BASE[d.kind] ?? 100) * (d.seats === 4 ? 1.7 : 1) * this.sim.def.scale * Math.pow(1.6, Math.max(0, n))); }
+  price(of: string, less = 0) { const d = stationModels(this.sim.def).find(s => s.id === of)!;
+    const n = this.lay.extra.filter(e => e.of === of).length - less;
+    const first = this.sim.def.unlocks.find(u => u.add?.id === of);
+    const base = Math.max(BASE[d.kind] * (d.seats === 4 ? 1.7 : 1), first?.cost ?? 0);
+    return Math.round(base * this.sim.def.scale * (1 + .6 * Math.max(0, n))); }
   /** What may be bought again for this shop. */
   get copies(): { of: string; piece: Piece; price: number }[] {
-    if (this.lay.extra.length >= EXTRA_MAX) return []; const seen = new Set<string>(), L: { of: string; piece: Piece; price: number }[] = [], own = new Set(this.lay.extra.map(e => e.id)), till = [...this.all().values()].some(s => s.kind === 'checkout' && s.id[0] !== '+'); for (const d of this.all().values()) { if (!(d.kind in BASE) || d.vehicle || own.has(d.id) || d.id[0] === '+' && (till || this.sim.def.mode !== 'table')) continue; const key = d.model + (d.make?.out ?? '') + (d.holds ?? ''); if (seen.has(key)) continue; seen.add(key); L.push({ of: d.id, piece: this.station(d, 's:x' + (this.lay.n + 1)), price: this.price(d.id) }); } return L;
+    const seen = new Set<string>(), choices: { of: string; piece: Piece; price: number }[] = [];
+    const models = stationModels(this.sim.def);
+    const defaultCheckout = models.some(s => s.kind === 'checkout' && s.id !== '+till');
+    for (const d of models) {
+      if (d.vehicle || (d.id === '+till' && defaultCheckout)) continue;
+      const key = stationVariant(d);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      choices.push({ of: d.id, piece: this.station(d, 's:x' + (this.lay.n + 1)), price: this.price(d.id) });
+    }
+    return choices;
   }
   copy(of: string, p: Piece) { const id = 'x' + this.next(); this.lay.extra.push({ id, of }); this.lay.pos[id] = [p.x, p.z, p.r / 2]; return 's:' + id; }
 
@@ -80,10 +95,8 @@ export class ShopSite extends Site {
     return solid && aisle < 1.15 + hw && z1 > this.D - 1.6 ? 'Deixe a entrada livre' : '';
   }
   flow(p: Piece) { return this.sim.trial(p); }
-
-  /* ── team ── */
-  get wage() { return Math.round(220 * this.sim.def.scale * Math.pow(1.9, this.lay.staff.length)); }
-  /** Another person for the floor, with any duty. */
-  hire(role: Role) { if (this.lay.staff.length >= STAFF_MAX || !DUTY[role] || !this.g.pay(this.wage, 'equipe', this.ref)) return null; const id = 'h' + this.next(); this.lay.staff.push({ id, role }); this.g.stat('hired'); this.sim.hire(role, undefined, false, id); return id; }
 }
 export const paintName = (id: string) => PAINTS.find(p => p.id === id)?.name ?? '';
+
+/** A variant is distinct when its seats, recipe, products or service differ. */
+export const stationVariant = (d: StationDef) => JSON.stringify([d.model, d.kind, d.seats, d.make?.out, d.holds, d.auto, d.vehicle]);

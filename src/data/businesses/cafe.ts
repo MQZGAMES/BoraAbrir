@@ -6,7 +6,7 @@ export const cafe: BusinessDef = {
   id: 'cafe', name: 'Café Aroma', kind: 'Cafeteria', emoji: '☕', tagline: 'Conversa boa pede café', challenge: 'Serviço de mesa: cada pedido vai à cadeira certa', mode: 'table', scale: 85, open: 300000,
   width: 12, depth: 13, door: 6, spawn: 3.4, dirty: 'mugdirty',
   theme: { floorA: '#b97c50', floorB: '#a66a41', floor: 'herring', kitchenA: '#e7f3f0', kitchenB: '#bfe0da', kitchenZ: 3, wall: '#f6e7d3', wallLow: '#2fb0a5', trim: '#6d4630', accent: '#2fb0a5', accent2: '#ffb27a', sky: '#ffc9a3', ground: '#9ccc70', uniform: '#2f8f88', hat: 'beret', counter: '#2fb0a5', lamp: 'lampwood', set: 'wood', tempo: 76, key: 3 },
-  roles: { waiter: 'Garçom', cook: 'Barista', cleaner: 'Auxiliar', manager: 'Gerente', runner: 'Auxiliar' },
+  roles: { waiter: 'Garçom', cook: 'Barista', cleaner: 'Auxiliar de limpeza', manager: 'Gerente', runner: 'Auxiliar de estoque' },
   start: [
     { id: 'grind', kind: 'producer', model: 'grinder', x: 1.9, z: .9, make: { out: 'beans', time: 1.6, cap: 6 } }, esp('esp1', 4.4),
     { id: 'sink', kind: 'producer', model: 'sink', x: 1, z: 4.3, rot: 1, make: { in: { mugdirty: 1 }, time: .8, inCap: 10 } }, table('t1', 5.2, 6.2), table('t2', 8.6, 6.2), { id: 'bin', kind: 'bin', model: 'bin', x: .7, z: 6.4 },

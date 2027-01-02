@@ -86,10 +86,20 @@ async function start() {
       const d = deeds[i]; if (!d || busy || shopw || phone?.shown) return;
       if (sim && shop && d.use === 'pc' && shop.site.computer()?.u === +d.k.slice(2)) {
         sound.sfx('click'); void openPhone('casa', true);
+      } else if (sim && d.use === 'parasol' && sim.toggleParasol(d.k.slice(2))) {
+        sound.sfx(ACTS.parasol.sfx!); buzz(10); save(true);
       } else (house ?? city)?.act(d);
     },
     buyBiz: id => { if (!game.open(id)) return false; town?.build(id); sound.sfx('grow'); buzz([15, 50, 25, 50, 40]); save(true); return true; },
     hire: id => { const u = game.hireManager(id); if (!u) return false; if (sim && id === s.cur) sim.build(u); else { town?.refresh(); const l = lotById(id); if (town) for (let x = l.door - 1; x <= l.door + 1; x += .5) town.confetti(x, 2.6, l.front + .8, 6); } save(true); return true; },
+    recruit: (id, role) => {
+      if (role === 'manager' && !game.hasManager(id)) return host.hire(id);
+      const hire = game.recruit(id, role);
+      if (!hire || !('role' in hire)) return false;
+      if (sim?.def.id === id) sim.hire(hire.role, undefined, false, hire.id);
+      save(true);
+      return true;
+    },
     refreshPlayer: () => { shop?.refreshPlayer(); town?.refreshPlayer(); }, focusGoal: () => { const p = sim?.pads[0]; if (p) { stage.look(p.x, p.z, 1.5, .92); forced = 7; } }, applySettings: () => { sound.volume(s.set.music, s.set.sfx); if (stage.quality !== s.set.quality) stage.setQuality(s.set.quality); },
     exportSave: () => { save(); return store.encode(s); }, importSave: code => { const n = store.decode(code, Date.now()); if (!n) return false; n.seen = Date.now(); n.name = s.name; store.save(id, n, true); frozen = true; cloud.note(n, true); cloud.stop(); location.reload(); return true; }, reset: () => { const n = newSave(Date.now(), s.name); n.look = setSex(newLook(), s.look.sex); n.set = s.set; frozen = true; store.save(id, n, true); cloud.note(n, true); cloud.stop(); location.reload(); }, rename: name => { s.name = cleanName(name) || s.name; save(true); }, change: () => { save(true); frozen = true; void Promise.race([cloud.flush(), wait(3000)]).then(() => { store.now = ''; cloud.stop(); location.reload(); }); }, save, canInstall: () => !!install, install: () => { void install?.prompt(); install = null; },
   };
@@ -108,7 +118,7 @@ async function start() {
     }
     host.go(id);
   }, goHome: id => { phone?.close(); if (house?.id === id && !house.visit) return; if (game.hasHome(id) && !s.homes[id].let) host.goHome(id); else host.toCity('home:' + id); }, visit: id => { phone?.close(); host.goHome(id); }, goTown: id => { phone?.close(); host.toCity(spotOf(id)); },
-    buyBiz: id => host.buyBiz(id), hireManager: id => host.hire(id), place: (item, c) => { phone?.close(); build({ item, c }); }, canPlace: item => { const t = ITEM.get(item); if (!t) return 'Item desconhecido'; if (!sim && (!house || house.visit)) return 'Vá para casa ou para um dos seus negócios para usar'; return ''; },
+    buyBiz: id => host.buyBiz(id), hireManager: id => host.hire(id), recruit: (id, role) => host.recruit(id, role), place: (item, c) => { phone?.close(); build({ item, c }); }, canPlace: item => { const t = ITEM.get(item); if (!t) return 'Item desconhecido'; if (!sim && (!house || house.visit)) return 'Vá para casa ou para um dos seus negócios para usar'; return ''; },
     map: box => {
       const open = (id: string) => id === BOUTIQUE || s.biz[id].open;
       const availableHomes = HOMES.filter(h => s.homes[h.id] && !s.homes[h.id].let);
@@ -181,9 +191,14 @@ async function start() {
     else if (studio) { game.background(real); s.played += real; studio.update(real); stage.follow(0, 0, real); }
     if (game.notices.length) for (const n of game.notices.splice(0)) { ui.notice(n); const v = shop ?? town ?? homev; if (n.t === 'complete') v?.celebrate(150); if (n.t === 'level') v?.celebrate(30); }
     if (shopw || busy || studio || phone?.shown || ui.blocked) deeds = [];
-    else if (shop) {
+    else if (shop && sim) {
       const pc = shop.site.computer();
       deeds = pc ? [{ k: 'i:' + pc.u, use: 'pc', label: ACTS.pc.label, icon: ACTS.pc.icon, x: pc.x, z: pc.z, y: 1 }] : [];
+      const table = sim.parasolNear();
+      if (table) {
+        const on = !sim.lay.shut.includes(table.id), act = ACTS.parasol;
+        deeds.push({ k: 's:' + table.id, use: 'parasol', label: on ? act.off! : act.label, icon: act.icon, x: table.x, z: table.z, y: 2, on });
+      }
     } else deeds = (house ?? city)?.deeds() ?? [];
     ui.deeds(deeds); phone?.tick(real);
     if ((hudT -= real) <= 0 || Math.abs(s.money - seen) > .5) { ui.tick(Math.max(real, .016)); seen = s.money; hudT = .1; }

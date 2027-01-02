@@ -9,12 +9,13 @@ import { startsOn } from './act';
 /** One piece of the catalogue standing somewhere. `r` counts eighths of a turn, `c` is the colour, `on` a switch (lamp, parasol). */
 export interface Placed { u: number; i: string; x: number; z: number; r: number; c: number; on?: 1; }
 /** What the player changed in a shop, on top of its original plan. */
+export interface StaffContract { id: string; role: Role; }
 export interface ShopLay {
   /** new place of a station or of a piece of the original decoration (`d:3`) */ pos: Record<string, [x: number, z: number, rot: number]>;
   /** pieces of the original plan kept in storage */ off: string[]; /** copies bought by the player and the plan they follow */ extra: { id: string; of: string }[];
-  items: Placed[]; /** people hired besides the original team */ staff: { id: string; role: Role; at?: string }[]; /** other duties given to somebody of the team */ jobs: Record<string, Role>; /** floor, walls and colours */ style: Record<string, string>; /** last number given to a copy or item */ n: number;
+  items: Placed[]; /** people hired besides the original team */ staff: StaffContract[]; /** table parasols folded by the player */ shut: string[]; /** other duties given to somebody of the team */ jobs: Record<string, Role>; /** floor, walls and colours */ style: Record<string, string>; /** last number given to a copy or item */ n: number;
 }
-export const newLay = (): ShopLay => ({ pos: {}, off: [], extra: [], items: [], staff: [], jobs: {}, style: {}, n: 0 });
+export const newLay = (): ShopLay => ({ pos: {}, off: [], extra: [], items: [], staff: [], shut: [], jobs: {}, style: {}, n: 0 });
 
 export interface Rect { x: number; z: number; w: number; d: number; a: number; }
 export const turn = (r: number) => r * Math.PI / 4;

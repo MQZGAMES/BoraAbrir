@@ -41,6 +41,10 @@ O jogo e as miniaturas usam o mesmo `WebGLRenderer`. Miniaturas são desenhadas 
 
 ## Equipe e clientes
 
+A aba Equipe permite contratar repetidamente qualquer função do negócio, inclusive gerente. O preço cresce por função. O elenco contratado fica no save e recebe salário, inclusive na reserva. Na loja, especialistas assumem postos vagos e a equipe de salão entra conforme o espaço e o trabalho disponíveis. Os gerentes dividem os pontos de coleta e depositam cada venda uma única vez.
+
+Em **Construir → Itens da loja**, você pode comprar os equipamentos e os enfeites do estabelecimento. Máquinas e mesas compradas entram na simulação assim que são posicionadas. A janela de entregas e o drive-thru seguem nas obras do projeto porque dependem da ligação com a rua. As mesas do Dogão têm guarda-sóis que abrem e fecham por proximidade e salvam o estado individualmente.
+
 - **Caminhos:** A* em malha de 0,5 m (`grid.ts`), com custo extra em cima das filas para ninguém atravessá-las. Quem fica preso recalcula; quem não tem saída é retirado sem travar a loja.
 - **Tarefas:** cada funcionário escolhe pela falta (prateleira vazia vale mais), distância e se alguém já está a caminho. O que foi reservado não é disputado.
 - **Procura:** cliente não pede o que a loja ainda não faz, e, nas lojas de prateleira, um produto em falta não acumula mais de três pessoas esperando.

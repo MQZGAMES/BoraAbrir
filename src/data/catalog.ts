@@ -254,6 +254,27 @@ A('luxo', [
   ['jukebox', 'Jukebox', 'lc', 27000, .9, .65, 1.55, { use: 'music', at: front(.7) }],
   ['classiccar', 'Carro clássico', 'l', 850000, 1.9, 4, 1.35, { where: 'out', use: 'look', at: [[1.5, 0, -PI / 2]], tints: ['#c9283a', '#2f8fb0', '#1f1e27', '#f2e6c8'] }],
 ]);
+A('comercial', [
+  ['shop-menu', 'Placa de cardápio', 'br', 95, .85, .55, 1.3, { model: 'menuboard' }],
+  ['shop-cart', 'Carrinho de compras', 'bm', 145, .65, 1.1, 1, { model: 'cart' }],
+  ['shop-shelf', 'Prateleira de cozinha', 'br', 230, 1.3, .25, .52, { model: 'k:wall_shelf_kitchen_hooks_decorated', on: 'wall', where: 'in' }],
+]);
+A('jardim', [
+  ['shop-bush', 'Arbusto em vaso', 'bt', 75, .7, .7, .85, { model: 'plantbush' }],
+  ['shop-plant', 'Planta alta em vaso', 'bt', 155, .65, .65, 1.65, { model: 'plantbig' }],
+  ['shop-planter', 'Floreira', 'brt', 145, 1.25, .55, .85, { model: 'planter' }],
+  ['shop-sandcastle', 'Castelo de areia', 'bt', 55, .75, .65, .56, { model: 'sandcastle', where: 'out' }],
+]);
+A('luz', [
+  ['shop-pendant', 'Pendente de metal', 'bi', 125, .7, .7, .5, { model: 'lamp', on: 'ceil', where: 'in', use: 'lamp' }],
+  ['shop-pendant-wood', 'Pendente de madeira', 'br', 170, .7, .7, .55, { model: 'lampwood', on: 'ceil', where: 'in', use: 'lamp' }],
+  ['shop-stringlight', 'Cordão de luzes', 'bt', 145, 1.5, .25, .3, { model: 'stringlight', on: 'ceil', use: 'lamp' }],
+]);
+A('lazer', [
+  ['shop-surfboards', 'Pranchas de surfe', 'bt', 250, .75, .55, 1.75, { model: 'surfboards', where: 'out' }],
+  ['shop-lifebuoy', 'Boia salva-vidas', 'bt', 110, .6, .35, .65, { model: 'lifebuoy', where: 'out' }],
+  ['shop-ball', 'Bola de praia', 'bt', 55, .45, .45, .45, { model: 'ball', where: 'out' }],
+]);
 export const ITEM = new Map(ITEMS3D.map(i => [i.id, i]));
 /** Model of an item in one of its colours. */
 export const modelOf = (i: Item, c = 0) => i.tints && c ? `${i.model}@${i.tints[c % i.tints.length]}` : i.model;
