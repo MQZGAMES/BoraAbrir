@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AVES, BLOCKS, BOUTIQUE, EDGE, FOUNTAIN, FRONTS, HOUSES, LOTS, POSTS, PROPS, SOLIDS, WALK, outside } from '../src/data/city';
+import { AVES, BLOCKS, BOUTIQUE, EDGE, FOUNTAIN, FRONTS, HOUSES, LOTS, POSTS, PROPS, PLACES, SOLIDS, W, WALK, outside } from '../src/data/city';
 import { BUSINESSES } from '../src/data/businesses';
 import { CitySim } from '../src/sim/city';
 import { Game, newSave } from '../src/sim/game';
@@ -9,21 +9,21 @@ import { rng } from './bot';
 const fresh = () => new CitySim(new Game(newSave()), 'cart', rng(7));
 /** Walks a path in straight legs like a thumb would. */
 function walkTo(c: CitySim, x: number, z: number, limit = 60) {
-  const g = new Grid(0, 0, 96, 75), R = .5; for (const s of SOLIDS) g.fill(s.x0 - R, s.z0 - R, s.x1 + R, s.z1 + R, 1, g.block); for (const [px, pz, r] of POSTS) g.fill(px - r - R, pz - r - R, px + r + R, pz + r + R, 1, g.block);
+  const g = new Grid(0, 0, W, 75), R = .5; for (const s of SOLIDS) g.fill(s.x0 - R, s.z0 - R, s.x1 + R, s.z1 + R, 1, g.block); for (const [px, pz, r] of POSTS) g.fill(px - r - R, pz - r - R, px + r + R, pz + r + R, 1, g.block);
   const p = g.path(c.player.x, c.player.z, [g.nearest(x, z)]); if (!p) return false; let k = 0; for (let t = 0; t < limit; t += .034) { const a = k < p.length ? p[k] : x, b = k < p.length ? p[k + 1] : z, d = Math.hypot(a - c.player.x, b - c.player.z); if (d < .35) { if (k >= p.length) return true; k += 2; continue; } c.input.x = (a - c.player.x) / d; c.input.z = (b - c.player.z) / d; c.update(.034); } return false;
 }
 describe('town plan', () => {
   it('has a place for every business and the clothing shop', () => { for (const b of BUSINESSES) expect(LOTS.some(l => l.id === b.id), b.id).toBe(true); expect(LOTS.some(l => l.id === BOUTIQUE)).toBe(true); });
-  it('has no overlapping buildings', () => { const all = [...LOTS, ...HOUSES]; all.forEach((a, i) => all.slice(i + 1).forEach(b => expect(a.x0 < b.x1 - .01 && b.x0 < a.x1 - .01 && a.z0 < b.z1 - .01 && b.z0 < a.z1 - .01, JSON.stringify([a, b])).toBe(false))); });
+  it('has no overlapping buildings', () => { const all = [...PLACES, ...HOUSES]; all.forEach((a, i) => all.slice(i + 1).forEach(b => expect(a.x0 < b.x1 - .01 && b.x0 < a.x1 - .01 && a.z0 < b.z1 - .01 && b.z0 < a.z1 - .01, JSON.stringify([a, b])).toBe(false))); });
   it('keeps buildings off the roads and doors free of furniture', () => {
-    for (const r of [...LOTS, ...HOUSES]) { expect(BLOCKS.some(([a, b]) => r.x0 >= a - .01 && r.x1 <= b + .01)).toBe(true); for (const a of AVES) expect(r.x1 < a - 3.5 || r.x0 > a + 3.5).toBe(true); }
-    for (const l of LOTS) { const o = outside(l.id); for (const [x, z, r] of POSTS) { expect(Math.hypot(x - o.x, z - o.z), l.id).toBeGreaterThan(r + .5); if (z > l.front && z < l.front + 2.2) expect(Math.abs(x - l.door), l.id).toBeGreaterThan(r + .9); } }
+    for (const r of [...PLACES, ...HOUSES]) { expect(BLOCKS.some(([a, b]) => r.x0 >= a - .01 && r.x1 <= b + .01)).toBe(true); for (const a of AVES) expect(r.x1 < a - 3.5 || r.x0 > a + 3.5).toBe(true); }
+    for (const l of PLACES) { const o = outside(l.id); for (const [x, z, r] of POSTS) { expect(Math.hypot(x - o.x, z - o.z), l.id).toBeGreaterThan(r + .5); if (z > l.front && z < l.front + 2.2) expect(Math.abs(x - l.door), l.id).toBeGreaterThan(r + .9); } }
     for (const p of PROPS) if (p.r) for (const f of FRONTS) expect(p.z > f + 3 && p.z < f + 8, `${p.m} ${p.x},${p.z}`).toBe(false);
   });
-  it('pavement lines are free', () => { for (const z of WALK.z) for (let x = WALK.x[0]; x <= WALK.x[5]; x += .25) { expect(SOLIDS.some(s => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1), `${x},${z}`).toBe(false); } });
+  it('pavement lines are free', () => { for (const z of WALK.z) for (let x = WALK.x[0]; x <= WALK.x.at(-1)!; x += .25) { expect(SOLIDS.some(s => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1), `${x},${z}`).toBe(false); } });
 });
 describe('walking in town', () => {
-  for (const l of LOTS) it(`reaches ${l.id} on foot from the square`, () => { const c = fresh(), o = outside(l.id); expect(walkTo(c, o.x, o.z), `${c.player.x.toFixed(1)},${c.player.z.toFixed(1)}`).toBe(true); expect(c.near?.id).toBe(l.id); });
+  for (const l of PLACES) it(`reaches ${l.id} on foot from the square`, () => { const c = fresh(), o = outside(l.id); expect(walkTo(c, o.x, o.z), `${c.player.x.toFixed(1)},${c.player.z.toFixed(1)}`).toBe(true); expect(c.near?.id).toBe(l.id); });
   it('never walks through walls or off the map', () => { const c = fresh(), r = rng(3); for (let i = 0; i < 9000; i++) { if (i % 40 === 0) { const a = r() * 6.283; c.input.x = Math.sin(a); c.input.z = Math.cos(a); } c.update(.034); const p = c.player; expect(SOLIDS.some(s => p.x > s.x0 + .05 && p.x < s.x1 - .05 && p.z > s.z0 + .05 && p.z < s.z1 - .05), `${p.x},${p.z}`).toBe(false); expect(p.x >= EDGE.x0 && p.x <= EDGE.x1 && p.z >= EDGE.z0 && p.z <= EDGE.z1).toBe(true); expect(Math.hypot(p.x - FOUNTAIN.x, p.z - FOUNTAIN.z)).toBeGreaterThan(FOUNTAIN.r); } });
   it('enters open places only', () => {
     const c = fresh(); c.input.z = -1; for (let i = 0; i < 20; i++) c.update(.034); c.input.z = 1; for (let i = 0; i < 6; i++) c.update(.034); expect(c.ev.filter(e => e.e === 'enter')).toEqual([{ e: 'enter', id: 'cart' }]);

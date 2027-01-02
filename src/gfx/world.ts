@@ -21,6 +21,13 @@ export abstract class World {
   abstract update(dt: number): void;
   abstract refreshPlayer(): void;
   dispose() { this.stage.scene.remove(this.group); this.crowd.dispose(); this.items.dispose(); for (const s of [this.flat, this.air, this.over]) s.dispose(); }
+  /** Something used or enjoyed, at home or in the town. */
+  protected moment(e: { e: string; x?: number; y?: number; z?: number; use?: string; on?: boolean; rest?: number }) {
+    const x = e.x ?? 0, y = e.y ?? 0, z = e.z ?? 0; if (e.e === 'deed') { if (e.on !== undefined) this.poof(x, z, e.use === 'parasol' ? 6 : 3); if (e.use === 'pool') for (let i = 0; i < 22; i++) { const a = Math.random() * 7, v = .6 + Math.random() * 1.8; this.part('dot', x, .1, z, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 2 + Math.random() * 2, g: 9, d: .8, s0: .16, s1: .06, c: '#dff8ff' }); } else for (let i = 0; i < 5; i++) this.part('spark', x + (Math.random() - .5) * .6, y + .1, z + (Math.random() - .5) * .6, { vy: .9 + Math.random() * .5, d: .6, s0: .25, s1: .05, c: '#ffe27a' }); }
+    if (e.e === 'done') for (let i = 0; i < (e.rest ? 9 : 3); i++) this.part(i % 3 ? 'heart' : 'spark', x + (Math.random() - .5) * .7, y + Math.random() * .3, z, { vy: .8 + Math.random() * .6, vx: (Math.random() - .5) * .6, d: 1 + Math.random() * .4, s0: .26, s1: .3, c: i % 3 ? '#ff7d9c' : '#ffd95a', over: true });
+  }
+  /** Small mark over the thing at hand. */
+  protected spot(d?: { x: number; y: number; z: number }) { if (!d) return; const y = d.y + .3 + Math.sin(this.t * 4) * .05; this.over.add('dot', d.x, y, d.z, .17, undefined, '#ffffff', .95); this.over.add('dot', d.x, y, d.z, .1, undefined, '#3fae5f', 1); }
   protected begin() { this.items.begin(); this.crowd.begin(); this.flat.begin(); this.air.begin(); this.over.begin(); }
   protected end() { this.items.end(); this.crowd.end(); this.flat.end(); this.air.end(); this.over.end(); }
 
