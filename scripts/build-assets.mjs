@@ -12,6 +12,7 @@ import path from 'node:path';
 
 const SRC = process.argv[2] || process.env.BORA_ASSETS;
 const ALL = process.argv.includes('--all');
+/** `--also=fk` packs every model of those kits too (handy while modelling). */ const ALSO = (process.argv.find(a => a.startsWith('--also=')) ?? '').slice(7);
 if (!SRC) throw new Error('usage: build-assets.mjs <source kits dir> [--all]');
 const CELL = 512, COLS = 3, ROWS = 2;
 // prefix -> kit folder + atlas cell. Cell 5 stays white (vertex-coloured models made in code).
@@ -40,7 +41,7 @@ for (const [key, pack] of Object.entries(PACKS)) {
   const files = walk(path.join(SRC, pack.dir)); const ox = pack.cell % COLS, oy = Math.floor(pack.cell / COLS); const names = new Set(); let tex = null;
   for (const f of files.filter(f => /\.(gltf|glb)$/.test(f))) {
     const name = path.basename(f).replace(/\.(gltf|glb)$/, ''); const id = `${key}:${name}`;
-    if (names.has(name) || (used && !used.has(id))) continue;
+    if (names.has(name) || (used && !used.has(id) && !ALSO.includes(key))) continue;
     names.add(name); found.add(id);
     const doc = await io.read(f); tex ??= doc.getRoot().listTextures()[0]?.getImage();
     const pos = [], nor = [], uv = [], idx = [];

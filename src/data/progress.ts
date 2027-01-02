@@ -25,7 +25,7 @@ export const PERKS: (UpgradeDef)[] = [
   { id: 'p_team', name: 'Equipe motivada', icon: 'team', desc: 'Todas as equipes ficam mais rápidas', max: 10, base: 4, grow: 1.3, fx: l => `+${l * 4}%` },
   { id: 'p_sleep', name: 'Lucro dos sonhos', icon: 'zzz', desc: 'Negócios sem você rendem mais', max: 8, base: 4, grow: 1.35, fx: l => `+${l * 8}%` },
 ];
-export type Stat = 'served' | 'earned' | 'sold' | 'built' | 'hired' | 'cleaned' | 'upgrades' | 'vip' | 'tips' | 'delivered' | 'branches' | 'complete' | 'opened' | 'missions' | 'clothes' | 'managers' | 'walked';
+export type Stat = 'served' | 'earned' | 'sold' | 'built' | 'hired' | 'cleaned' | 'upgrades' | 'vip' | 'tips' | 'delivered' | 'branches' | 'complete' | 'opened' | 'missions' | 'clothes' | 'managers' | 'walked' | 'homes' | 'furniture' | 'slept' | 'worth' | 'moved';
 export interface AchDef { id: string; name: string; icon: string; stat: Stat; tiers: number[]; text: string; }
 export const ACHIEVEMENTS: AchDef[] = [
   { id: 'a_serve', name: 'Casa cheia', icon: 'team', stat: 'served', tiers: [25, 150, 600, 2000, 8000], text: 'Atenda {n} clientes' },
@@ -44,6 +44,11 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'a_open', name: 'Empreendedor', icon: 'key', stat: 'opened', tiers: [2, 4, 7], text: 'Abra {n} negócios' },
   { id: 'a_full', name: 'Obra completa', icon: 'trophy', stat: 'complete', tiers: [1, 3, 7], text: 'Complete {n} negócios' },
   { id: 'a_branch', name: 'Império', icon: 'city', stat: 'branches', tiers: [1, 10, 30], text: 'Abra {n} filiais' },
+  { id: 'a_home', name: 'Lar, doce lar', icon: 'home', stat: 'homes', tiers: [1, 3, 6, 10], text: 'Compre {n} imóveis' },
+  { id: 'a_furn', name: 'Mão na decoração', icon: 'sofa', stat: 'furniture', tiers: [5, 40, 150], text: 'Compre {n} móveis ou objetos' },
+  { id: 'a_plan', name: 'Arquiteto', icon: 'build', stat: 'moved', tiers: [5, 50, 200], text: 'Reposicione {n} peças no modo construção' },
+  { id: 'a_sleep', name: 'Bom descanso', icon: 'zzz', stat: 'slept', tiers: [1, 10, 40], text: 'Durma em casa {n} vezes' },
+  { id: 'a_worth', name: 'Patrimônio', icon: 'pig', stat: 'worth', tiers: [1e4, 1e6, 1e8, 1e10], text: 'Chegue a {n} de patrimônio' },
   { id: 'a_miss', name: 'Missão dada', icon: 'target', stat: 'missions', tiers: [5, 30, 120], text: 'Conclua {n} missões' },
 ];
 export const levelNeed = (lv: number) => Math.round(14 * Math.pow(1.17, lv - 1) + lv * 4);
