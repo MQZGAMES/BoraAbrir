@@ -2,6 +2,7 @@ import { ITEM, Item, Spot } from '../data/catalog';
 import type { Role, StationDef } from '../data/types';
 import type { Cash } from '../data/money';
 import type { Game } from './game';
+import { startsOn } from './act';
 
 /** Rules for placing things freely, shared by shops and homes. Pure geometry: no rendering, no DOM. */
 
@@ -66,7 +67,7 @@ export abstract class Site {
   abstract sync(): void;
   /** Writes the position of something that is here or comes out of storage. */
   put(p: Piece) { const q = this.items.find(q => 'i:' + q.u === p.k); if (q) { q.x = p.x; q.z = p.z; q.r = p.r; q.c = p.c ?? 0; } }
-  add(item: string, p: Piece) { const u = this.next(); this.items.push({ u, i: item, x: p.x, z: p.z, r: p.r, c: p.c ?? 0 }); return 'i:' + u; }
+  add(item: string, p: Piece) { const u = this.next(); this.items.push({ u, i: item, x: p.x, z: p.z, r: p.r, c: p.c ?? 0, ...(startsOn(ITEM.get(item)?.use) ? { on: 1 as const } : {}) }); return 'i:' + u; }
   /** Why something has to stay; '' when it may go to storage. */
   keeps(_k: string) { return ''; }
   /** Takes something away from the floor and keeps it in storage. */

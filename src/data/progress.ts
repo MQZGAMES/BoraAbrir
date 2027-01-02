@@ -25,7 +25,7 @@ export const PERKS: (UpgradeDef)[] = [
   { id: 'p_team', name: 'Equipe motivada', icon: 'team', desc: 'Todas as equipes ficam mais rápidas', max: 10, base: 4, grow: 1.3, fx: l => `+${l * 4}%` },
   { id: 'p_sleep', name: 'Lucro dos sonhos', icon: 'zzz', desc: 'Negócios sem você rendem mais', max: 8, base: 4, grow: 1.35, fx: l => `+${l * 8}%` },
 ];
-export type Stat = 'served' | 'earned' | 'sold' | 'built' | 'hired' | 'cleaned' | 'upgrades' | 'vip' | 'tips' | 'delivered' | 'branches' | 'complete' | 'opened' | 'missions' | 'clothes' | 'managers' | 'walked' | 'homes' | 'furniture' | 'slept' | 'worth' | 'moved';
+export type Stat = 'served' | 'earned' | 'sold' | 'built' | 'hired' | 'cleaned' | 'upgrades' | 'vip' | 'tips' | 'delivered' | 'branches' | 'complete' | 'opened' | 'missions' | 'clothes' | 'managers' | 'walked' | 'homes' | 'furniture' | 'slept' | 'relaxed' | 'worth' | 'moved';
 export interface AchDef { id: string; name: string; icon: string; stat: Stat; tiers: number[]; text: string; }
 export const ACHIEVEMENTS: AchDef[] = [
   { id: 'a_serve', name: 'Casa cheia', icon: 'team', stat: 'served', tiers: [25, 150, 600, 2000, 8000], text: 'Atenda {n} clientes' },

@@ -1,3 +1,4 @@
+import { startsOn } from './act';
 import { BUSINESSES, bizById } from '../data/businesses';
 import { ITEMS } from '../data/items';
 import type { BusinessDef, UnlockDef } from '../data/types';
@@ -21,7 +22,7 @@ export interface Save {
   biz: Record<string, BizSave>; cur: string; stats: Partial<Record<Stat, number>>; ach: Record<string, number>; missions: Mission[]; tut: number; seen: number; played: number;
   set: { music: number; sfx: number; haptic: boolean; quality: 'auto' | 'high' | 'low' }; ledger: { gross: number; cogs: number; wages: number; tips: number; invest: number; rent: number };
 }
-export const newHome = (id: string): HomeSave => { const h = homeById(id); return { items: h.start.map(([i, x, z, r = 0, c = 0], k) => ({ u: k + 1, i, x, z, r, c })), style: {}, n: h.start.length, paid: h.price }; };
+export const newHome = (id: string): HomeSave => { const h = homeById(id); return { items: h.start.map(([i, x, z, r = 0, c = 0], k) => ({ u: k + 1, i, x, z, r, c, ...(startsOn(ITEM.get(i)?.use) ? { on: 1 as const } : {}) })), style: {}, n: h.start.length, paid: h.price }; };
 const blank = (): BizSave => ({ open: false, done: [], paid: {}, eq: {}, team: {}, stock: {}, cash: {}, rate: 0, served: 0, earned: 0, branches: 0, till: 0, complete: false });
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
 export const NAME_MAX = 16, cleanName = (n: unknown) => typeof n === 'string' ? [...n.replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim() : '';
@@ -211,6 +212,8 @@ export class Game {
   setLet(id: string, on: boolean) { const v = this.s.homes[id]; if (!v || !homeById(id).price || (on && this.s.home === id)) return false; if (on) v.let = 1; else delete v.let; this.dirty = true; return true; }
   /** A night's sleep at the main home: better sales for a while, more so in a comfortable home. */
   sleep(id: string) { const main = this.s.home === id, k = (main ? .05 : .03) + this.comfort(id) * (main ? .1 : .05); if (this.s.rest < 540) this.stat('slept'); this.s.rest = 600; this.s.zest = Math.round(k * 100) / 100; this.dirty = true; return this.s.zest; }
+  /** A pleasant moment keeps the good mood for longer. */
+  relax() { const s = this.s; if (s.rest >= 900) return 0; s.zest = Math.max(s.zest, .03); s.rest = Math.min(900, s.rest + 45); this.stat('relaxed'); this.dirty = true; return 45; }
   store(i: string, c = 0, n = 1) { const k = i + ':' + c; this.s.inv[k] = (this.s.inv[k] ?? 0) + n; if (this.s.inv[k] <= 0) delete this.s.inv[k]; this.dirty = true; }
   stored(i: string, c = 0) { return this.s.inv[i + ':' + c] ?? 0; }
   /** Buys furniture straight to storage. */
