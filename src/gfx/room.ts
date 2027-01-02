@@ -5,6 +5,9 @@ import { model } from './models';
 import { uber } from './material';
 import { beachEdge, beachGround, beachOutside } from './beachscene';
 import type { Shore } from './shore';
+import { floorOf, paintOf } from '../data/finish';
+import type { ShopLay } from '../sim/place';
+import { SPAN, paintFloor, shine, wallMat } from './finishes';
 
 const PI = Math.PI, WHITE = '#ffffff', H = 2.9;
 export type Ctx = CanvasRenderingContext2D;
@@ -15,7 +18,7 @@ export const texture = (c: HTMLCanvasElement, repeat?: [number, number]) => { co
 let seed = 1; export const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; export const reseed = (n: number) => { seed = n; };
 
 /** Floor painting: pattern of the theme, kitchen zone, wear and baked shading along the walls. On sand only the boards of the kitchen are painted. */
-function floorCanvas(t: Theme, W: number, D: number) {
+function floorCanvas(t: Theme, W: number, D: number, own: Record<string, string> = {}) {
   const deck = t.floor === 'sand', S = 64, FW = W * S, FH = D * S, [c, g] = canvas(FW, FH, Math.max(.5, Math.min(1.75, 4096 / Math.max(FW, FH), Math.sqrt(6e6 / (FW * FH))))); seed = 7; g.fillStyle = t.floorA; g.fillRect(0, 0, FW, FH);
   const box = (x: number, y: number, w: number, h: number, col: string, r = 0) => { g.fillStyle = col; g.beginPath(); g.roundRect(x * S, y * S, w * S, h * S, r * S); g.fill(); };
   const jitter = (col: string, k = .05) => tint(col, (rnd() - .5) * k * 2);
@@ -30,7 +33,7 @@ function floorCanvas(t: Theme, W: number, D: number) {
     }
     g.restore();
   };
-  if (t.kitchenZ > 0) zone(deck ? 'wood' : 'tile', t.kitchenA, t.kitchenB, 0, t.kitchenZ); if (deck) return texture(c); zone(t.floor, t.floorA, t.floorB, t.kitchenZ, D);
+  if (t.kitchenZ > 0) { if (own.cozinha) paintFloor(g, S, [[0, 0, W, t.kitchenZ]], floorOf(own.cozinha, 'white')); else zone(deck ? 'wood' : 'tile', t.kitchenA, t.kitchenB, 0, t.kitchenZ); } if (deck) return texture(c); if (own.salao) paintFloor(g, S, [[0, t.kitchenZ, W, D]], floorOf(own.salao, 'oak')); else zone(t.floor, t.floorA, t.floorB, t.kitchenZ, D);
   if (t.kitchenZ > 0) { box(0, t.kitchenZ - .07, W, .14, tint(t.accent, .08)); box(0, t.kitchenZ - .07, W, .03, 'rgba(255,255,255,.35)'); }
   const shade = (x0: number, y0: number, x1: number, y1: number, a: number) => { const k = g.createLinearGradient(x0 * S, y0 * S, x1 * S, y1 * S); k.addColorStop(0, `rgba(70,30,45,${a})`); k.addColorStop(1, 'rgba(70,30,45,0)'); g.fillStyle = k; g.fillRect(0, 0, FW, FH); };
   shade(0, 0, 0, 1.3, .34); shade(0, 0, 1.3, 0, .34); shade(0, D, 0, D - .6, .2); shade(W, 0, W - .6, 0, .2); return texture(c);
@@ -50,21 +53,22 @@ export function board(name: string, accent: string, font: string) {
 
 /** Everything that does not move: room, façade, street and neighbourhood. */
 export class Room {
-  group = new THREE.Group(); /** Hang over tables; drawn by the view once the table below exists. */ lamps: [number, number, number, string][] = []; private disposables: { dispose(): void }[] = []; inside: THREE.Mesh; bulbs: number[][] = []; shore?: Shore;
-  constructor(private def: BusinessDef, private W: number, font: string) {
-    const D = def.depth, t = def.theme, sand = def.outdoor === 'beach', F = t.floor === 'sand' ? t.kitchenZ : D, floor = new THREE.Mesh(new THREE.PlaneGeometry(W, F).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: floorCanvas(t, W, F), roughness: t.floor === 'tile' || t.floor === 'check' ? .42 : .6, envMapIntensity: 1.1 }));
+  group = new THREE.Group(); /** Hang over tables and follow them: place, model and the table they belong to. */ lamps: [number, number, number, string, string?][] = []; private disposables: { dispose(): void }[] = []; inside: THREE.Mesh; bulbs: number[][] = []; shore?: Shore;
+  constructor(private def: BusinessDef, private W: number, font: string, private lay?: ShopLay) {
+    const D = def.depth, t = def.theme, sand = def.outdoor === 'beach', F = t.floor === 'sand' ? t.kitchenZ : D, floor = new THREE.Mesh(new THREE.PlaneGeometry(W, F).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: floorCanvas(t, W, F, lay?.style), roughness: lay?.style.salao ? shine(floorOf(lay.style.salao, 'oak')) : t.floor === 'tile' || t.floor === 'check' ? .42 : .6, envMapIntensity: 1.1 }));
     floor.position.set(W / 2, .01, F / 2); floor.receiveShadow = true; this.group.add(floor); if (sand) this.shore = beachGround(this.group, D); else this.street(D);
     const b = new Builder(); if (sand) beachEdge(b, def, W, D, (p, c) => this.garland(b, p, c)); else if (def.outdoor) this.garden(b, D); else this.walls(b, D); this.decor(b); this.inside = new THREE.Mesh(b.build(), uber); this.inside.castShadow = this.inside.receiveShadow = true; this.group.add(this.inside);
     const o = new Builder(); if (sand) beachOutside(o, def, W, D); else this.outside(o, D); for (const g of o.split()) { const out = new THREE.Mesh(g, uber); out.castShadow = out.receiveShadow = true; this.group.add(out); } this.sign(font);
   }
   private walls(b: Builder, D: number) {
-    const W = this.W, t = this.def.theme, k = .22, low = .5, top = tint(t.wall, .22), wl = t.wallLow, cap = t.trim;
+    const W = this.W, own = this.lay?.style.parede, pt = own ? paintOf(own, 'cream') : null, t = pt ? { ...this.def.theme, wall: pt.c, wallLow: pt.low } : this.def.theme, k = .22, low = .5, top = tint(t.wall, .22), wl = t.wallLow, cap = t.trim;
     const wall = (len: number, at: { x: number; z: number; ry: number }) => b.at(at, q => {
       q.box(len, H, k, t.wall, { z: -k / 2 }, .03, 1, top).box(len, .95, .06, wl, { z: .02 }, .012, 1).box(len, .09, .11, cap, { y: .93, z: .04 }, .03, 1).box(len, .15, .1, tint(wl, -.25), { z: .04 }, .02, 1).box(len + .08, .14, k + .14, cap, { y: H - .04, z: -k / 2 }, .04, 2);
       for (let x = -len / 2 + .5; x < len / 2 - .1; x += .5) q.box(.028, .74, .012, tint(wl, -.2), { x, y: .17, z: .052 }, .004, 1);
       q.box(len, .05, .07, cap, { y: 2.3, z: .01 }, .015, 1);
     });
     wall(W + k * 2, { x: W / 2, z: 0, ry: 0 }); wall(D, { x: 0, z: D / 2, ry: PI / 2 });
+    if (pt) for (const [len, x, z, ry] of [[W, W / 2, .008, 0], [D, .008, D / 2, PI / 2]]) { const y0 = .98, y1 = H - .05, g = new THREE.PlaneGeometry(len, y1 - y0), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len / SPAN, (y0 + uv.getY(i) * (y1 - y0)) / H); const m = new THREE.Mesh(g, wallMat(pt.id, H)); m.position.set(x, (y0 + y1) / 2, z); m.rotation.y = ry; m.receiveShadow = true; this.paper.add(m); } this.group.add(this.paper);
     const win = (x: number, z: number, ry: number, w = 1.5) => b.at({ x, z, ry, y: 1.22 }, q => { q.box(w + .2, 1.02, .1, cap, { z: .02 }, .03, 1).box(w, .82, .06, '#9fdcf7', { y: .1, z: .05 }, .01, 1, '#e6f9ff').box(.06, .82, .05, cap, { y: .1, z: .09 }, .01, 1).box(w, .05, .05, cap, { y: .48, z: .09 }, .01, 1).box(w + .34, .07, .24, cap, { y: -.05, z: .1 }, .02, 1); for (let i = 0; i < 2; i++) q.box(.09, .5, .012, '#ffffff', { x: -w / 2 + .28 + i * .17, y: .3, z: .083, rz: -.5 }, .004, 1); });
     for (let z = 2.9; z < D - 1; z += 3.2) win(.0, z, PI / 2); const poster = (x: number, z: number, ry: number, c1: string, c2: string, i: number) => b.at({ x, z, ry, y: 1.28 }, q => { q.box(.66, .86, .05, cap, { z: .03 }, .02, 1).box(.56, .76, .03, c1, { y: .05, z: .05 }, .01, 1, c2); const s = [...new Set([...this.def.start, ...this.def.unlocks.flatMap(u => u.add ? [u.add] : [])].map(s => s.make?.out).filter(Boolean))] as string[]; const id = s[i % s.length], g = model(id), h = g.boundingBox!; const k = .4 / Math.max(h.max.x - h.min.x, h.max.y - h.min.y, .1); q.geo(g, WHITE, { y: .2, z: .1, s: k, sz: .5, rx: .35 }, true); });
     for (let z = 4.5, i = 0; z < D - 1.5; z += 3.2, i++) poster(.02, z, PI / 2, t.accent, t.accent2, i);
@@ -87,7 +91,12 @@ export class Room {
   private garland(b: Builder, P: [number, number, number][], C: string[]) {
     let n = 0; for (let i = 1; i < P.length; i++) { const [ax, az, ah] = P[i - 1], [bx, bz, bh] = P[i], L = Math.hypot(bx - ax, bz - az), k = Math.round(L / .62), yaw = Math.atan2(-(bz - az), bx - ax); for (let j = 0; j <= k; j++) { const f = j / k, y = ah + (bh - ah) * f - Math.sin(f * PI) * .55, x = ax + (bx - ax) * f, z = az + (bz - az) * f; if (j < k) { const g = (j + 1) / k, y2 = ah + (bh - ah) * g - Math.sin(g * PI) * .55; b.cap(.012, L / k, '#5a4152', { x: ax + (bx - ax) * (f + .5 / k), y: (y + y2) / 2, z: az + (bz - az) * (f + .5 / k), ry: yaw, rz: PI / 2 + Math.atan2(y2 - y, L / k) }, 4); b.at({ x: ax + (bx - ax) * (f + .5 / k), y: (y + y2) / 2 - .02, z: az + (bz - az) * (f + .5 / k), ry: yaw }, q => q.cyl(.005, .13, .24, C[n++ % 5], { y: -.24, sz: .12 }, .002, 4)); } if (j && j < k) this.bulbs.push([x, y - .03, z]); } }
   }
-  private decor(b: Builder) { for (const d of this.def.decor) { if ((d.w ?? 0) > this.W) continue; if (d.model.startsWith('lamp')) { this.lamps.push([d.x, d.y ?? 2.5, d.z, d.model]); continue; } b.geo(model(d.model), WHITE, { x: d.x, y: d.y ?? 0, z: d.z, ry: d.rot ?? 0, s: d.s ?? 1 }, true); } }
+  /** Wallpaper chosen by the player, kept apart because it repeats its own drawing. */
+  readonly paper = new THREE.Group();
+  private decor(b: Builder) {
+    const tables = [...this.def.start, ...this.def.unlocks.flatMap(u => u.add ? [u.add] : [])].filter(s => s.kind === 'table');
+    this.def.decor.forEach((d, i) => { const k = 'd:' + i, p = this.lay?.pos[k]; if ((d.w ?? 0) > this.W || this.lay?.off.includes(k)) return; if (d.model.startsWith('lamp')) { this.lamps.push([d.x, d.y ?? 2.5, d.z, d.model, tables.find(s => Math.abs(s.x - d.x) < 1 && Math.abs(s.z - d.z) < 1)?.id]); return; } b.geo(model(d.model), WHITE, { x: p?.[0] ?? d.x, y: d.y ?? 0, z: p?.[1] ?? d.z, ry: (d.rot ?? 0) + (p?.[2] ?? 0) * PI / 4, s: d.s ?? 1 }, true); });
+  }
   private street(D: number) {
     const grass = grassTile(this.def.theme.ground, [26, 18]), walk = (rx: number, rz: number) => walkTile([rx, rz]), road = roadTile([22, 1]);
     const L = 84, cx = 13; this.group.add(ground(L, 58, grass, cx, 8, -.04), ground(L, 2.2, walk(L / 1.6, 1.4), cx, D + 1.1, .0), ground(L, 2.8, road, cx, D + 3.6, -.03), ground(L, 1.5, walk(L / 1.6, 1), cx, D + 5.75, .0), ground(3.4, D + 8, walk(2, 13), -1.9, D / 2 - 4, -.01), ground(L, 3.2, walk(L / 1.6, 2), cx, -1.8, -.012));
@@ -111,5 +120,5 @@ export class Room {
     const b = new Builder(); b.box(w - .3, h - .3, .18, tint(t.accent, -.4), { x: sx, y: y - .5, z: z - .14 }, .08, 2); for (const x of [-1.9, 1.9]) b.box(.14, out ? 2.1 : .5, .1, '#4a4550', { x: sx + x, y: out ? 0 : H - .02, z: z - .17 }, .02, 1); const m = new THREE.Mesh(b.build(), uber); m.castShadow = true; this.group.add(m); this.bulbs.push(...Array.from({ length: 14 }, (_, i) => [sx - w / 2 + .35 + i * (w - .7) / 13, y + h / 2 + .06, z - .02]));
   }
 
-  dispose() { this.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const k = m.material as THREE.MeshStandardMaterial; if (k !== uber) { k.map?.dispose(); k.dispose(); } }); this.disposables.forEach(d => d.dispose()); }
+  dispose() { this.group.remove(this.paper); for (const m of this.paper.children as THREE.Mesh[]) m.geometry.dispose(); this.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const k = m.material as THREE.MeshStandardMaterial; if (k !== uber) { k.map?.dispose(); k.dispose(); } }); this.disposables.forEach(d => d.dispose()); }
 }

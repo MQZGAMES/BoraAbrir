@@ -19,10 +19,11 @@ export class HomeView extends World {
   refreshPlayer() { this.look = lookOf(this.sim.g.s.look, false); this.squash = .25; }
   /** Draws the furniture again; only the areas that changed are rebuilt. */
   sync() {
-    const s = this.sim.site, hide = this.build?.ghost?.from === 'move' ? this.build.ghost.p.k : '', kept = s.items.filter(o => 'i:' + o.u !== hide), wall = kept.filter(o => ITEM.get(o.i)!.on === 'wall');
+    const s = this.sim.site, hide = this.build?.ghost?.from === 'move' ? this.build.ghost.p.k : '', up = new Set(hide ? s.riders(hide).map(q => q.u) : []), kept = s.items.filter(o => 'i:' + o.u !== hide && !up.has(o.u)), wall = kept.filter(o => ITEM.get(o.i)!.on === 'wall');
     const stand = (o: Placed) => ({ id: drawOf(o), x: o.x, y: s.rest(o), z: o.z, yaw: turn(o.r) }); this.stuff.set(kept.filter(o => ITEM.get(o.i)!.on !== 'wall').map(stand)); this.shell.hang(wall.map(o => ({ ...stand(o), r: o.r }))); this.stage.r.shadowMap.needsUpdate = true;
   }
-  restyle(key: string) { this.shell.restyle(key); }
+  get site() { return this.sim.site; }
+  repaint(key: string) { this.shell.restyle(key); this.stage.r.shadowMap.needsUpdate = true; }
   on(e: HomeEv) {
     const p = this.sim.player; if (e.e === 'layout') this.sync(); if (e.e === 'up') this.squash = .16; if (e.e === 'step' && this.sim.swim) for (let i = 0; i < 4; i++) this.part('dot', p.x, .05, p.z, { vx: (Math.random() - .5) * 1.6, vz: (Math.random() - .5) * 1.6, vy: 1.4, g: 6, d: .5, s0: .12, s1: .05, c: '#eafcff' });
     if (e.e === 'deed') { this.squash = .2; if (e.on !== undefined) { this.sync(); this.poof(e.x, e.z, e.use === 'parasol' ? 6 : 3); } if (e.use === 'pool') for (let i = 0; i < 22; i++) { const a = Math.random() * 7, v = .6 + Math.random() * 1.8; this.part('dot', e.x, .1, e.z, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 2 + Math.random() * 2, g: 9, d: .8, s0: .16, s1: .06, c: '#dff8ff' }); } else for (let i = 0; i < 5; i++) this.part('spark', e.x + (Math.random() - .5) * .6, e.y + .1, e.z + (Math.random() - .5) * .6, { vy: .9 + Math.random() * .5, d: .6, s0: .25, s1: .05, c: '#ffe27a' }); }

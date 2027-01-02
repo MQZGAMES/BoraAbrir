@@ -27,7 +27,7 @@ export class Stage {
   onEnv: ((t: THREE.Texture) => void) | null = null;
   mood(sky: string, ground: string) { const s = new THREE.Color(sky); this.scene.background = s; this.scene.fog = new THREE.Fog(s, 52, 92); this.hemi.color.set('#ffffff').lerp(s, .3); this.hemi.groundColor.set(ground).lerp(new THREE.Color('#e0a888'), .7); this.sun.color.set('#fff1da').lerp(s, .08); }
   /** How much of the world fits on screen: 1 inside a shop, more in the streets. */
-  view(base: number) { this.base = base; const c = this.sun.shadow.camera, r = 15 * Math.pow(base, 1.15); c.left = c.bottom = -r; c.right = c.top = r; c.far = 30 + r * 1.5; c.updateProjectionMatrix(); this.studio = null; this.tuner.rest(); this.cam.clearViewOffset(); this.zoomNow = this.zoom; this.r.shadowMap.needsUpdate = true; }
+  view(base: number) { this.base = base; const c = this.sun.shadow.camera, r = 15 * Math.pow(base, 1.15); c.left = c.bottom = -r; c.right = c.top = r; c.far = 30 + r * 1.5; c.updateProjectionMatrix(); this.studio = null; this.tuner.rest(); this.cam.clearViewOffset(); this.pan = null; this.cover = { right: 0, bottom: 0 }; this.shift.x = this.shift.y = 0; this.zoomNow = this.zoom; this.r.shadowMap.needsUpdate = true; }
   get quality() { return this.mode; }
   get level() { return this.tuner.level; } get fps() { return Math.round(1000 / this.tuner.ms); }
   setQuality(q: Quality) { this.mode = q; this.tuner.reset(q === 'low' ? 5 : q === 'high' ? 0 : 1); this.stale = true; }
@@ -40,17 +40,23 @@ export class Stage {
   /** Distance that shows about ten tiles across in portrait and more on wide screens. */
   get dist() { const t = Math.tan(FOV * Math.PI / 360), a = this.w / this.h; return Math.max(Math.min(9.6, 9.6) / (2 * t * a), 14.5 / (2 * t)) * this.zoomNow * this.base; }
   zoomBy(k: number) { this.zoom = Math.max(.72, Math.min(1.5, this.zoom * k)); }
+  /** Build mode: the camera stays with this spot instead of the player. */
+  pan: { x: number; z: number } | null = null; /** pixels hidden under a menu, so the middle of the picture is the middle of what can be seen */ cover = { right: 0, bottom: 0 }; private shift = { x: 0, y: 0 };
+  /** Point of the world at a height, under a point of the screen. */
+  under(px: number, py: number, y = 0): [number, number] { const o = this.cam.position; V.set(px / this.w * 2 - 1, 1 - py / this.h * 2, .5).unproject(this.cam).sub(o); const k = (y - o.y) / V.y; return [o.x + V.x * k, o.z + V.z * k]; }
+  /** The floor follows the finger. */
+  slide(dx: number, dy: number) { const p = this.pan; if (!p) return; const x = this.w / 2, y = this.h / 2, a = this.under(x, y), b = this.under(x - dx, y - dy); p.x += b[0] - a[0]; p.z += b[1] - a[1]; }
   /** Shows a place for a moment, then returns to the player. */
   look(x: number, z: number, secs = 1.6, zoom = 1) { this.aim = { x, z, t: secs, zoom }; }
   get looking() { return !!this.aim; }
   shake(t = .25) { this.shakeT = Math.max(this.shakeT, t); }
   snap(x: number, z: number) { this.focus.set(x, 0, z); this.aim = null; }
   follow(x: number, z: number, dt: number) {
-    let tx = x - .25, tz = z - .25, k = 5.5, zoom = this.zoom; if (this.aim) { tx = this.aim.x; tz = this.aim.z; k = 4; zoom *= this.aim.zoom; if ((this.aim.t -= dt) <= 0) this.aim = null; }
+    let tx = x - .25, tz = z - .25, k = 5.5, zoom = this.zoom; if (this.pan) { tx = this.pan.x; tz = this.pan.z; k = 20; } else if (this.aim) { tx = this.aim.x; tz = this.aim.z; k = 4; zoom *= this.aim.zoom; if ((this.aim.t -= dt) <= 0) this.aim = null; }
     const e = 1 - Math.exp(-k * dt); this.focus.x += (tx - this.focus.x) * e; this.focus.z += (tz - this.focus.z) * e; this.zoomNow += (zoom - this.zoomNow) * (1 - Math.exp(-6 * dt)); this.place(dt);
   }
   private place(dt: number) {
-    const f = this.focus, c = this.cam, u = this.studio, near = u ? 1 : 4; if (c.near !== near) { c.near = near; c.updateProjectionMatrix(); } if (u) { const w = this.w - u.right, h = this.h - u.bottom, t = Math.tan(FOV * Math.PI / 360), d = Math.max(u.tall / (2 * t) * this.h / h, u.tall * .98 / (2 * t) * this.h / w); c.setViewOffset(this.w, this.h, u.right / 2, u.bottom / 2, this.w, this.h); c.position.set(u.x, u.y + d * .13, u.z + d); c.lookAt(u.x, u.y, u.z); } else c.position.copy(DIR).multiplyScalar(this.dist).add(f); if (!u) c.lookAt(f); const fog = this.scene.fog as THREE.Fog | null; if (fog) { const d = u ? 20 : this.dist; fog.near = d + 12; fog.far = d + 52; } if (this.shakeT > 0) { this.shakeT -= dt; const a = this.shakeT * .5; c.position.x += Math.sin(this.shakeT * 90) * a; c.position.y += Math.cos(this.shakeT * 77) * a; }
+    const f = this.focus, c = this.cam, u = this.studio, near = u ? 1 : 4; if (c.near !== near) { c.near = near; c.updateProjectionMatrix(); } if (u) { const w = this.w - u.right, h = this.h - u.bottom, t = Math.tan(FOV * Math.PI / 360), d = Math.max(u.tall / (2 * t) * this.h / h, u.tall * .98 / (2 * t) * this.h / w); c.setViewOffset(this.w, this.h, u.right / 2, u.bottom / 2, this.w, this.h); c.position.set(u.x, u.y + d * .13, u.z + d); c.lookAt(u.x, u.y, u.z); } else { c.position.copy(DIR).multiplyScalar(this.dist).add(f); const s = this.shift, e = 1 - Math.exp(-9 * dt), q = this.cover; s.x += (q.right / 2 - s.x) * e; s.y += (q.bottom / 2 - s.y) * e; if (Math.abs(s.x) + Math.abs(s.y) > .5) c.setViewOffset(this.w, this.h, s.x, s.y, this.w, this.h); else if (c.view?.enabled) { s.x = s.y = 0; c.clearViewOffset(); } } if (!u) c.lookAt(f); const fog = this.scene.fog as THREE.Fog | null; if (fog) { const d = u ? 20 : this.dist; fog.near = d + 12; fog.far = d + 52; } if (this.shakeT > 0) { this.shakeT -= dt; const a = this.shakeT * .5; c.position.x += Math.sin(this.shakeT * 90) * a; c.position.y += Math.cos(this.shakeT * 77) * a; }
     c.updateMatrixWorld(); c.updateProjectionMatrix();
     // Snap the shadow box to whole texels so edges do not shimmer while walking.
     const q = this.sun.shadow.camera.right * 4 / this.sun.shadow.mapSize.x, sx = Math.round((f.x - 1) / q) * q, sz = Math.round((f.z - 1) / q) * q; this.sun.target.position.set(sx, 0, sz); this.sun.position.copy(SUN).multiplyScalar(1.7).add(this.sun.target.position); this.sun.target.updateMatrixWorld();
